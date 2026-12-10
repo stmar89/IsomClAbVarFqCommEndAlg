@@ -55,7 +55,7 @@ The ideal `II` encodes the local information away from the characteristic of `Fq
 In order to recover all isomorphism classes, as tuples `<I,M,J,S,slopes>`, we do the following:
   - If the method used is `"(0,1)"`, the isomorphism classes of the `I`s are computed using the intrinsic `IsomorphismClassesAwayFromLocalLocalCommEndAlg`; see Algorithm B in the [`appendix`](Computational_Appendix.pdf). If instead one uses `"all"` the intrinsic `IsomorphismClassesAwayFrom_pCommEndAlg` is used.
   - The isomorphism classes of the `M`s are computed using the intrinsic `IsomorphismClassesDieudonneModulesCommEndAlg` which is an implementation of Algorithm 2 of the main paper.
- This intrinsic calls internally `WRIdealsWithFVStableExtensionToOA` which is a combination of Algorithm A from the [`appendix`](Computational_Appendix.pdf) together with Algorithms 1 from the main paper.  The method is passed as the VarArg `slopes`.
+ This intrinsic calls internally `FVStableWRIdealsInQuotient`, which constructs the candidates of Algorithm A from the [`appendix`](Computational_Appendix.pdf) together with Algorithms 1 from the main paper directly in a finite quotient, where their F-V-stability is tested. The size of this quotient is determined by the precision computed by `PrecisionForFVStabilityTest`. With the VarArg `CandidatesInQuotient:=false`, the candidates are instead constructed in the Dieudonné algebra by `WRIdealsWithFVStableExtensionToOA` and scaled into the container by `DeltaScaleInside`, as in `v1.0.2`. The method is passed as the VarArg `slopes`.
   - The action of the semilinear Frobenius and Verschiebung on each `M` (in an appropriate finite quotient) is recovered by the intrinsic `SemilinearOperators`.
   - The endomorphism ring `S` of each isomorphism class can be recovered using the intrinsic `EndomorphismRing` from [`AbVarFq`](https://github.com/stmar89/AbVarFq); see Algorithm C in the [`appendix`](Computational_Appendix.pdf).
   - All tuples `<I,M,J,S,slopes>` are computed by the intrinsic `IsomorphismClassesCommEndAlg`, which is based on the wrapper Algorithm D from the [`appendix`](Computational_Appendix.pdf).
@@ -84,8 +84,10 @@ Changelog
   The bug above did not affect the content of the paper referenced below.
   
 - <code>v1.1.0-alpha</code>
+  * Several of the changes where co-authored-by Claude Opus 5.5.
   * New functionality: The computation of the isomorphism classes now can be performed in two different ways using methods `"(0,1)"` or `"all"`.
   * Code refactoring: The large monolithic intrinsics `DieudonneAlgebraCommEndAlg` and `IsomorphismClassesDieudonneModulesCommEndAlg` have been divided into several intermediate intrinsics. Several functions returned as output by `DieudonneAlgebraCommEndAlg` are now their own intrinsics. We refer to the documentation for a description of the new intriniscs.
+  * Performance: `IsomorphismClassesDieudonneModulesCommEndAlg` no longer constructs all the candidate WR-ideals in the Dieudonné algebra. The precision `m0` is computed directly from the conductor of WR and the exponents of the F-V-stable OA-ideals (see `PrecisionForFVStabilityTest`), and the candidates are constructed and tested in the finite quotient (see `FVStableWRIdealsInQuotient`). Only the F-V-stable ones are lifted to the Dieudonné algebra. The two methods return the same isomorphism classes but different representatives. With the method `"(0,1)"`, the precision `m0` can be smaller than before, since the places of slope 0 and 1 are no longer taken into account. The previous method is available with the VarArg `CandidatesInQuotient:=false` of `IsomorphismClassesDieudonneModulesCommEndAlg`.
  
   This version has been tested with Magma 2.29-10.
 

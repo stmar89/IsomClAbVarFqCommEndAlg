@@ -27,7 +27,95 @@ declare verbose Algorithm_2,3;
 
 declare attributes IsogenyClassFq : DieudonneAlgebraCommEndAlg,
                                     ExponentsWType,
-                                    ExponentsDual;
+                                    ExponentsDual,
+                                    WKICM_WR_slopes01;
+
+////////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////// Auxiliary //////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////
+
+places_with_groups:=function(isog,slopes)
+// Given an isogeny class isog and slopes in {"(0,1)","all"}, returns plA,idx,n_nu,plA_all where
+// - plA is the sequence of places of the DieudonneAlgebra A above the places nu of the DeligneAlgebra of
+//   the given slopes, sorted as everywhere else in this file: by nu first, and then by sigma.
+//   This is the order used by ExponentsWType and ExponentsDual;
+// - idx is a sequence such that plA[i] is above the idx[i]-th of these places nu;
+// - n_nu is the number of these places nu;
+// - plA_all is the sequence of places of A above all places nu above p, sorted in the same way.
+    plE0,plE01,plE1:=PlacesOfQFAbove_p(isog);
+    plE_all:=plE0 cat plE01 cat plE1;
+    plE:=slopes eq "(0,1)" select plE01 else plE_all;
+    groups:=[ PlacesOfDieudonneAlgebraSortedBySigmaAbovePlaceOfQF(isog,nu) : nu in plE ];
+    plA:=[ P : P in grp, grp in groups ];
+    idx:=[ j : P in groups[j], j in [1..#groups] ];
+    plA_all:=[ P : P in PlacesOfDieudonneAlgebraSortedBySigmaAbovePlaceOfQF(isog,nu), nu in plE_all ];
+    return plA,idx,#groups,plA_all;
+end function;
+
+optimal_shifts:=function(s,idx,n_nu)
+// Given integers s[i], one for each place plA[i] as in places_with_groups, returns the sequence t with
+// t[j]:=max{ s[i] : idx[i] eq j }. If s[i] is the difference between the valuations at plA[i] of the
+// container J and of the extension to OA of a candidate C, then Delta(x)*C c J, for x in the
+// DeligneAlgebra, if and only if v_nu_j(x) >= t[j] for every j.
+// The choice v_nu_j(x) = t[j] minimizes the p-exponent of J/(Delta(x)*C).
+    return [ Max([ s[i] : i in [1..#s] | idx[i] eq j ]) : j in [1..n_nu] ];
+end function;
+
+p_local_reduction:=function(J,Q,q,p)
+// Given a fractional ideal J, a finite abelian p-group Q and a surjective map q:J->Q which is the
+// quotient map by a lattice D, returns a function red, which given a sequence of elements of
+// J_(p) = J \otimes Z_(p), returns their images in Q = J_(p)/D_(p).
+// For z in J_(p), let N be a positive integer coprime to p such that N*z is in J. Then the image of
+// z is N^-1*q(N*z), where N^-1 is the inverse of N modulo the exponent of Q.
+    zbJ:=ZBasis(J);
+    Minv:=Matrix(Rationals(),AbsoluteCoordinates(zbJ))^-1;
+    imgs:=Matrix(Integers(),[ Eltseq(q(z)) : z in zbJ ]); // the rows are the images of zbJ in Q
+    e:=Exponent(Q);
+    red:=function(seq)
+        if #seq eq 0 then
+            return [ Q | ];
+        end if;
+        if e eq 1 then
+            return [ Zero(Q) : z in seq ];
+        end if;
+        coords:=Matrix(Rationals(),AbsoluteCoordinates(seq))*Minv; // coordinates wrt zbJ
+        out:=[ Q | ];
+        for r in Rows(coords) do
+            N:=LCM([ Denominator(c) : c in Eltseq(r) ]);
+            assert N mod p ne 0; // the element is in J_(p)
+            v:=Matrix(Integers(),1,Ncols(coords),Eltseq(N*r))*imgs;
+            Append(~out,InverseMod(N,e)*(Q!Eltseq(v)));
+        end for;
+        return out;
+    end function;
+    return red;
+end function;
+
+wk_at_slopes:=function(isog,slopes)
+// Given an isogeny class isog and slopes in {"(0,1)","all"}, returns a sequence of representatives of
+// the weak equivalence classes of fractional WR-ideals if slopes is "all", and of fractional W'R-ideals,
+// where ' denotes the part of slope in (0,1), if slopes is "(0,1)". In the second case the representatives
+// are given as WR-ideals which are invertible at the places of A of slope 0 and 1.
+    if slopes eq "(0,1)" then
+        if not assigned isog`WKICM_WR_slopes01 then
+            _,_,_,_,_,_,OA,_,WR:=DieudonneAlgebraCommEndAlg(isog);
+            p:=CharacteristicFiniteField(isog);
+            plA:=places_with_groups(isog,slopes);
+            vprintf Algorithm_1,1 : "Defining WR_plE...";
+            // We compute the W'_R-isomorphim classes of W'_R-ideals.
+            k:=Valuation(Index(OA,WR),p);
+            WR_plE:=Order( ZBasis(WR) cat ZBasis(OA!!&*[ P^(k*RamificationIndex(P)) : P in plA ]));
+            vprintf Algorithm_1,1 : "done\n";
+            vprintf Algorithm_1,1 : "[OA:WR] = %o\n",Index(OA,WR);
+            vprintf Algorithm_1,1 : "[OA:WR_plE] = %o\n",Index(OA,WR_plE);
+            isog`WKICM_WR_slopes01:=[ WR!!I : I in WKICM(WR_plE)];
+        end if;
+        return isog`WKICM_WR_slopes01;
+    elif slopes eq "all" then
+        // we use duality and sigma
+        return WeakEquivalenceClassMonoidWR(isog);
+    end if;
+end function;
 
 ////////////////////////////////////////////////////////////////////////////////////
 //////////////////////// IsomorphismClassesDieudonneModules ////////////////////////
@@ -183,22 +271,7 @@ intrinsic WRIdealsWithFVStableExtensionToOA(isog::IsogenyClassFq,slopes::MonStgE
     _,_,_,_,_,_,OA,_,WR:=DieudonneAlgebraCommEndAlg(isog);
     p:=CharacteristicFiniteField(isog);
 
-    plE0,plE01,plE1:=PlacesOfQFAbove_p(isog);
-    if slopes eq "(0,1)" then
-        plE:=plE01;;
-        plA:=&cat[PlacesOfDieudonneAlgebraSortedBySigmaAbovePlaceOfQF(isog,nu):nu in plE]; // sorted by sigma !!!
-        vprintf Algorithm_1,1 : "Defining WR_plE...";
-        // We compute the W'_R-isomorphim classes of W'_R-ideals.
-        k:=Valuation(Index(OA,WR),p);
-        WR_plE:=Order( ZBasis(WR) cat ZBasis(OA!!&*[ P^(k*RamificationIndex(P)) : P in plA ]));
-        vprintf Algorithm_1,1 : "done\n";
-        vprintf Algorithm_1,1 : "[OA:WR] = %o\n",Index(OA,WR);
-        vprintf Algorithm_1,1 : "[OA:WR_plE] = %o\n",Index(OA,WR_plE);
-    elif slopes eq "all" then
-        plE:=plE0 cat plE01 cat plE1;
-        plA:=&cat[PlacesOfDieudonneAlgebraSortedBySigmaAbovePlaceOfQF(isog,nu):nu in plE]; // sorted by sigma !!!
-        WR_plE:=WR;
-    end if;
+    plA:=places_with_groups(isog,slopes); // sorted by sigma !!!
     // We need now uniformizers for all places of A above places nu of QF.
     // Note: we cannot use Delta(t) for t a uniformizer at nu, because it will have 
     // valuation 1 at ALL places of A above nu. So when taking a product, we are modifing all
@@ -215,12 +288,7 @@ intrinsic WRIdealsWithFVStableExtensionToOA(isog::IsogenyClassFq,slopes::MonStgE
     vprintf Algorithm_1,2 : "F-V stable O_A' ideals = %o \n",StripWhiteSpace(Sprint(exps_plE));
     vprintf Algorithm_1,2 : "nice_unifs = %o\n",StripWhiteSpace(Sprint(PrintSeqAlgEtQElt(nice_unifs)));
 
-    if slopes eq "(0,1)" then
-        wk:=[ WR!!I : I in WKICM(WR_plE)];
-    else
-        // we use duality and sigma
-        wk:=WeakEquivalenceClassMonoidWR(isog);
-    end if;
+    wk:=wk_at_slopes(isog,slopes);
     vprintf Algorithm_1,1 : "number of W_R'-isomorphism classes = %o\n",#wk;
 
     vprintf Algorithm_1,1 : "Computing candidates...";
@@ -254,35 +322,163 @@ intrinsic WRIdealsWithFVStableExtensionToOA(isog::IsogenyClassFq,slopes::MonStgE
     return output;
 end intrinsic;
 
-intrinsic IsomorphismClassesDieudonneModulesCommEndAlg(isog::IsogenyClassFq,slopes::MonStgElt : dual:=false , IncreaseMinimumPrecisionForSemilinearFVBy:=0)->SeqEnum[AlgEtQIdl]
-{Given an isogeny class of abelian varieties over Fq with commutative endomorphism algebra returns representatives of the isomorphism classes of the local-local parts of the Dieudonné modules of the varieties. These representatives are given as fractional WR-ideals, where WR is defined as in DieudonneAlgebraCommEndAlg, which are stable under the action of semilinar operators F and V=pF^-1, where F has the Frobenius property and is of W-type. See the paper for the definitions. The action of F and V is computed on a quotient, whose size is determined by a precision parameter m. This m is calculated automatically to guarantee that the output of this function is correct. One can increase this parameter by setting the VarArg IncreaseMinimumPrecisionForSemilinearFVBy to a strinctly positive value. The operators can be recovered using SemilinearOperatorsWType. The second argument slopes can have values "(0,1)" or "all" and determined whether only the local-local part of the whole Dieudonne modules are computed.
+intrinsic PrecisionForFVStabilityTest(isog::IsogenyClassFq,J::AlgEtQIdl,slopes::MonStgElt : dual:=false)->RngIntElt
+{Given an isogeny class isog, a fractional WR-ideal J which is an F-V-stable ideal of the maximal order OA of the DieudonneAlgebra A, and slopes equal to "(0,1)" or "all", returns the smallest integer m0 such that each Delta-isomorphism class of WR-ideals (or W'R-ideals, where ' denotes the part of slope in (0,1), if slopes is "(0,1)") whose extension to OA is F-V-stable has a representative I satisfying I c J and p^m0*J c I at every place of A of the given slopes. Hence, the F-V-stability of such representatives can be tested in the quotient J/p^m0*J at these places; see FVStableWRIdealsInQuotient. The integer m0 is given by the formula m0 = max ceil( (v_P(ff) + t_nu(P) - s_P)/e_P ), where the maximum is taken over the places P of A of the given slopes and over the exponents exps of the F-V-stable OA-ideals (returned by ExponentsWType, or by ExponentsDual if dual is true), ff is the conductor of WR, e_P is the ramification index of P, s_P = v_P(J) - exps_P, and t_nu(P) is the maximum of the s_Q for Q running over the places of A above the same place nu of the DeligneAlgebra as P. This follows from three facts: for an OA-ideal K, the inclusion K c I holds if and only if K c (I:OA); the units used to produce the representatives do not change the valuations of (I:OA); and v_P((I:OA)) - v_P(I*OA) <= v_P(ff) for every WR-ideal I, with equality for I=WR. In particular, the computation of m0 does not use the representatives of the weak equivalence classes of WR nor the units given by UnitGroupQuotientAtSlopeFixedBySigma.}
+    require slopes in {"(0,1)","all"} : "Invalid parameter slopes";
+    if dual then
+        require slopes eq "all" : "When dual is true, we need to use all slopes";
+    end if;
+    _,_,_,_,_,_,OA,_,WR:=DieudonneAlgebraCommEndAlg(isog);
+    require Order(J) eq WR : "J must be a fractional WR-ideal";
+    plA,idx,n_nu:=places_with_groups(isog,slopes);
+    require #plA gt 0 : "There are no places of the DieudonneAlgebra of the given slopes";
+    JOA:=OA!!J;
+    assert2 WR!!JOA eq J; // J is an OA-ideal
+    jexp:=[ Valuation(JOA,P) : P in plA ];
+    if not dual then
+        exps_plE:=ExponentsWType(isog,slopes);
+    else
+        exps_plE:=ExponentsDual(isog);
+    end if;
+    ff:=OA!!Conductor(WR);
+    vff:=[ Valuation(ff,P) : P in plA ];
+    eP:=[ RamificationIndex(P) : P in plA ];
+    vprintf Algorithm_2,2 : "valuations of the conductor of WR = %o\n",vff;
+    m0:=0;
+    for exps in exps_plE do
+        s:=[ jexp[i]-exps[i] : i in [1..#plA] ];
+        t:=optimal_shifts(s,idx,n_nu);
+        m0:=Max([m0] cat [ Ceiling((vff[i]+t[idx[i]]-s[i])/eP[i]) : i in [1..#plA] ]);
+    end for;
+    return m0;
+end intrinsic;
+
+intrinsic FVStableWRIdealsInQuotient(isog::IsogenyClassFq,J::AlgEtQIdl,m0::RngIntElt,slopes::MonStgElt : dual:=false)->SeqEnum[AlgEtQIdl]
+{Given an isogeny class isog, a fractional WR-ideal J which is an F-V-stable ideal of the maximal order OA of the DieudonneAlgebra A, an integer m0 at least PrecisionForFVStabilityTest(isog,J,slopes), and slopes equal to "(0,1)" or "all", returns representatives of the Delta-isomorphism classes of the WR\{F,V\}-ideals, or of the W'R\{F',V'\}-ideals, where ' denotes the part of slope in (0,1), if slopes is "(0,1)". These are the same Delta-isomorphism classes obtained by testing the F-V-stability of the output of WRIdealsWithFVStableExtensionToOA, but the candidates are never constructed in A: they are constructed and tested directly in the quotient Q=J/den_ideal returned by SemilinearOperatorsWType (or SemilinearOperatorsDualComp, if dual is true), which is called on J and m0. For each representative I returned by WeakEquivalenceClassMonoidWR (or of the weak equivalence classes of W'R, if slopes is "(0,1)") and each exponent vector of an F-V-stable OA-ideal, the image B in Q of z*I is computed, for a single element z of A. For each unit g returned by UnitGroupQuotientAtSlopeFixedBySigma, the candidate is the image of B by the multiplication by g, which is an automorphism of Q. Only the candidates which are F-V-stable are lifted: the output ideals are the preimages in J of their images in Q. In particular, they are contained in J, they contain den_ideal, and they coincide with J at the places of A not of the given slopes and at the places not above p.}
+    require slopes in {"(0,1)","all"} : "Invalid parameter slopes";
+    if dual then
+        require slopes eq "all" : "When dual is true, we need to use all slopes";
+    end if;
+    p:=CharacteristicFiniteField(isog);
+    _,_,_,_,_,_,OA,_,WR:=DieudonneAlgebraCommEndAlg(isog);
+    require Order(J) eq WR : "J must be a fractional WR-ideal";
+    plA,idx,n_nu,plA_all:=places_with_groups(isog,slopes);
+    require #plA gt 0 : "There are no places of the DieudonneAlgebra of the given slopes";
+
+    // The quotient Q and the operators.
+    // NB: they are stored in isog, so we check that they have been computed for J and (at least) m0.
+    if not dual then
+        Qm0,qm0,FQm0,VQm0,den_ideal,m0_Q,J_Q,slopes_Q:=SemilinearOperatorsWType(isog,J,m0,slopes);
+        require slopes_Q eq slopes : "The semilinear operators stored in isog have been computed for other slopes";
+    else
+        Qm0,qm0,FQm0,VQm0,den_ideal,m0_Q,J_Q:=SemilinearOperatorsDualComp(isog,J,m0);
+    end if;
+    require m0_Q ge m0 and J_Q eq J : "The semilinear operators stored in isog have been computed for another J or for a smaller m0";
+    assert IsPowerOf(#Qm0,p);
+
+    if not dual then
+        exps_plE:=ExponentsWType(isog,slopes);
+    else
+        exps_plE:=ExponentsDual(isog);
+    end if;
+    jexp:=[ Valuation(OA!!J,P) : P in plA ];
+    // For each exps, the shifts t_nu at the places nu of the DeligneAlgebra such that the candidates with
+    // extension to OA with valuations exps can be put inside J with the smallest p-exponent.
+    shifts:=[ optimal_shifts([ jexp[i]-exps[i] : i in [1..#plA] ],idx,n_nu) : exps in exps_plE ];
+    // Positions of the places plA in plA_all. If slopes is "all" then plA eq plA_all.
+    pos:=[ Index(plA_all,P) : P in plA ];
+    assert not 0 in pos;
+    // We use uniformizers at all places of A above p. In this way, if slopes is "(0,1)", the elements z
+    // below have no denominators at the places of slope 0 and 1, and the elements z*I lie in J_(p).
+    unifs:=Uniformizers(plA_all);
+    reduce:=p_local_reduction(J,Qm0,qm0,p);
+    lifts_gens_Q:=[ Qm0.i@@qm0 : i in [1..Ngens(Qm0)] ];
+    zb_den:=ZBasis(den_ideal);
+
+    is_F_V_stable:=func< CQ | forall{ c : c in Generators(CQ) | FQm0(c) in CQ and VQm0(c) in CQ } >;
+
+    lift:=function(CQ)
+    // The preimage in J of the subgroup CQ of Q, as a fractional WR-ideal.
+    // CQ is the image of a WR-ideal, so the preimage is spanned over ZZ by the lifts of the generators
+    // of CQ and the ZBasis of den_ideal.
+        gens:=[ (Qm0!c)@@qm0 : c in Generators(CQ) ] cat zb_den;
+        MQ:=Matrix(Rationals(),AbsoluteCoordinates(gens));
+        d:=LCM([ Denominator(c) : c in Eltseq(MQ) ]);
+        I:=Ideal(WR,ChangeRing(d*MQ,Integers()),d : ZSpan:=true);
+        ZBasisLLL(I);
+        assert2 sub<Qm0 | [ qm0(z) : z in ZBasis(I) ]> eq CQ;
+        return I;
+    end function;
+
+    wk:=wk_at_slopes(isog,slopes);
+    vprintf Algorithm_2,1 : "number of W_R'-isomorphism classes = %o\n",#wk;
+    vprintf Algorithm_2,2 : "Started checking for F-V stability in the quotient:";
+    mults_gammas:=[]; // pairs <S, [multiplication by gamma on Qm0 : gamma in gammas]>
+    output:=[];
+    n_cand:=0;
+    for iI->I in wk do
+        S:=MultiplicatorRing(I);
+        if not exists(iS){ k : k in [1..#mults_gammas] | mults_gammas[k][1] eq S } then
+            _,_,gammas:=UnitGroupQuotientAtSlopeFixedBySigma(isog,S,slopes);
+            assert2 forall{ g : g in gammas | g in OA and not IsZeroDivisor(g) };
+            // the gammas are in OA, and J and den_ideal are OA-modules
+            mults:=[ hom< Qm0->Qm0 | [ Qm0 | qm0(g*l) : l in lifts_gens_Q ] > : g in gammas ];
+            Append(~mults_gammas,<S,mults>);
+            iS:=#mults_gammas;
+        end if;
+        mults:=mults_gammas[iS][2];
+        valsI:=[ Valuation(OA!!I,P) : P in plA_all ];
+        vprintf Algorithm_2,2 : "\n\tiI = %3o  #exps = %3o #gammas = %3o ",iI,#exps_plE,#mults;
+        for iexps->exps in exps_plE do
+            // z has valuation exps_P + t_nu(P) - v_P(I*OA) at every P in plA and -v_P(I*OA) at the other
+            // places above p. So z*I*OA has valuation exps_P + t_nu(P) at P in plA, and 0 at the other
+            // places above p. In particular, z*I c J locally at p.
+            w:=[ -v : v in valsI ];
+            for i in [1..#plA] do
+                w[pos[i]]+:=exps[i]+shifts[iexps][idx[i]];
+            end for;
+            z:=&*[ unifs[i]^w[i] : i in [1..#plA_all] ];
+            B_gens:=Generators(sub<Qm0 | reduce([ z*b : b in ZBasis(I) ])>);
+            for mult in mults do
+                n_cand+:=1;
+                CQ:=sub<Qm0 | [ mult(b) : b in B_gens ]>;
+                if is_F_V_stable(CQ) then
+                    vprintf Algorithm_2,2 : "y";
+                    Append(~output,lift(CQ));
+                else
+                    vprintf Algorithm_2,3 : "n";
+                end if;
+            end for;
+        end for;
+    end for;
+    vprintf Algorithm_2,2 : "\n";
+    vprintf Algorithm_2,1 : "number of candidates tested in the quotient = %o, of which F-V-stable = %o\n",n_cand,#output;
+    return output;
+end intrinsic;
+
+intrinsic IsomorphismClassesDieudonneModulesCommEndAlg(isog::IsogenyClassFq,slopes::MonStgElt : dual:=false , IncreaseMinimumPrecisionForSemilinearFVBy:=0, CandidatesInQuotient:=true)->SeqEnum[AlgEtQIdl]
+{Given an isogeny class of abelian varieties over Fq with commutative endomorphism algebra returns representatives of the isomorphism classes of the local-local parts of the Dieudonné modules of the varieties. These representatives are given as fractional WR-ideals, where WR is defined as in DieudonneAlgebraCommEndAlg, which are stable under the action of semilinar operators F and V=pF^-1, where F has the Frobenius property and is of W-type. See the paper for the definitions. The action of F and V is computed on a quotient, whose size is determined by a precision parameter m. This m is calculated automatically to guarantee that the output of this function is correct, using PrecisionForFVStabilityTest. One can increase this parameter by setting the VarArg IncreaseMinimumPrecisionForSemilinearFVBy to a strinctly positive value. The operators can be recovered using SemilinearOperatorsWType. The second argument slopes can have values "(0,1)" or "all" and determined whether only the local-local part of the whole Dieudonne modules are computed. If the VarArg CandidatesInQuotient is true (default), the candidates are constructed and tested directly in the quotient, using FVStableWRIdealsInQuotient. If it is false, the candidates are constructed in the DieudonneAlgebra using WRIdealsWithFVStableExtensionToOA, they are scaled inside the container using DeltaScaleInside, which also determines the precision, and then they are tested in the quotient. The two methods return the same Delta-isomorphism classes, but possibly different representatives.
 //TODO describe dual
 }
     require IsSquarefree(isog) : "The Weil polynomial of the isogeny class needs to be squarefree.";
+    require slopes in {"(0,1)","all"} : "Invalid parameter slopes";
     if dual then
         require slopes eq "all" : "When dual is true, we need to use all slopes";
     end if;
 
     plE0,plE01,plE1:=PlacesOfQFAbove_p(isog);
     _,_,_,_,_,_,OA,_,WR:=DieudonneAlgebraCommEndAlg(isog);
-    if slopes eq "(0,1)" then
-        plE:=plE01;;
-        if #plE01 eq 0 then
-            // Early exit if no places of slope in (0,1). This means that we are in the ordinary case.
-            assert IsOrdinary(isog);
-            dm:=OneIdeal(WR);
-            dm`DeltaEndomorphismRing:=ZFVOrder(isog);
-            Qm0,qm0:=Quotient(dm,dm);
-            FQm0:=IdentityHomomorphism(Qm0);
-            VQm0:=FQm0;
-            isog`SemilinearOperatorsWType:=<Qm0,qm0,FQm0,VQm0,dm,0,dm,slopes>;
-            return [dm]; 
-        end if;
-    elif slopes eq "all" then
-        plE:=plE0 cat plE01 cat plE1;
+    if slopes eq "(0,1)" and #plE01 eq 0 then
+        // Early exit if no places of slope in (0,1). This means that we are in the ordinary case.
+        assert IsOrdinary(isog);
+        dm:=OneIdeal(WR);
+        dm`DeltaEndomorphismRing:=ZFVOrder(isog);
+        Qm0,qm0:=Quotient(dm,dm);
+        FQm0:=IdentityHomomorphism(Qm0);
+        VQm0:=FQm0;
+        isog`SemilinearOperatorsWType:=<Qm0,qm0,FQm0,VQm0,dm,0,dm,slopes>;
+        return [dm]; 
     end if;
-
-    candidates:=WRIdealsWithFVStableExtensionToOA(isog,slopes);
 
     // We construct the OA{F,V}-ideal J in whose quotient we will compute the approximations of the semilinear
     // operators to check the F-V-stability of the candidates.
@@ -293,7 +489,7 @@ intrinsic IsomorphismClassesDieudonneModulesCommEndAlg(isog::IsogenyClassFq,slop
     end if;
     exps:=exps_all[1];
     //"WARNING: changing J for test purposes";exps:=exps_all[2];
-    plA:=&cat[PlacesOfDieudonneAlgebraSortedBySigmaAbovePlaceOfQF(isog,nu):nu in plE]; // sorted by sigma !!!
+    plA:=places_with_groups(isog,slopes); // sorted by sigma !!!
     assert #plA eq #exps;
     JOA:=&*[ plA[i]^exps[i] : i in [1..#exps] ]; 
     assert JOA subset OA;
@@ -302,14 +498,29 @@ intrinsic IsomorphismClassesDieudonneModulesCommEndAlg(isog::IsogenyClassFq,slop
     vprintf Algorithm_2,2 : "vals of the F-V stable OA-ideal J chosen for the container = %o\n",
                             [Valuation(OA!!J,P) : P in plA];
 
-    vprintf Algorithm_2,1 : "Delta-scaling the %o candidates into J...",#candidates;
-    candidates,m0:=DeltaScaleInside(isog,J,candidates);
-    vprintf Algorithm_2,1 : "done\n";
+    if CandidatesInQuotient then
+        vprintf Algorithm_2,1 : "Computing the precision m0...";
+        m0:=PrecisionForFVStabilityTest(isog,J,slopes : dual:=dual);
+        vprintf Algorithm_2,1 : "done\n";
+        if GetAssertions() ge 3 then
+            // Expensive: we compare m0 with the precision obtained by constructing all the candidates
+            // in the DieudonneAlgebra and Delta-scaling them inside J. The latter also takes into account
+            // the places of slope 0 and 1 when slopes is "(0,1)", so it can be bigger.
+            _,m0_scaling:=DeltaScaleInside(isog,J,WRIdealsWithFVStableExtensionToOA(isog,slopes : dual:=dual));
+            assert m0 le m0_scaling;
+            assert slopes eq "(0,1)" or m0 eq m0_scaling;
+        end if;
+    else
+        candidates:=WRIdealsWithFVStableExtensionToOA(isog,slopes : dual:=dual);
+        vprintf Algorithm_2,1 : "Delta-scaling the %o candidates into J...",#candidates;
+        candidates,m0:=DeltaScaleInside(isog,J,candidates);
+        vprintf Algorithm_2,1 : "done\n";
+    end if;
 
     if IncreaseMinimumPrecisionForSemilinearFVBy gt 0 then
         m0_old:=m0;
         m0+:=IncreaseMinimumPrecisionForSemilinearFVBy;
-        vprintf Algorithm_2:"Incresing m0 from to %o, using IncreaseMinimumPrecisionForSemilinearFVBy\n",m0_old,m0;
+        vprintf Algorithm_2:"Incresing m0 from %o to %o, using IncreaseMinimumPrecisionForSemilinearFVBy\n",m0_old,m0;
     end if;
     //m1:=m0+10; "WARNING: m0 is forced now from ",m0,"to",m1; m0:=m1; //for debugging
 
@@ -324,42 +535,52 @@ intrinsic IsomorphismClassesDieudonneModulesCommEndAlg(isog::IsogenyClassFq,slop
     assert IsPowerOf(#Qm0,CharacteristicFiniteField(isog));
     vprintf Algorithm_2 : "done\n";
 
-    is_F_V_stable:=function(I)
-        assert2 I subset J;
-        I_Qm0:=sub<Qm0 | [qm0(z) : z in ZBasis(I) ]>;
-        IFV_Qm0:=sub<Qm0 | &cat[[z,FQm0(z),VQm0(z)] : z in Generators(I_Qm0)] >;
-        vprintf Algorithm_2,3 : "[I_Q+F_Q(I_Q)+V_Q(I_Q):I_Q] = %o\n",Index(IFV_Qm0,sub<IFV_Qm0|I_Qm0>);
-        return I_Qm0 eq IFV_Qm0;
-    end function;
+    if CandidatesInQuotient then
+        WR_F_V_idls:=FVStableWRIdealsInQuotient(isog,J,m0,slopes : dual:=dual);
+    else
+        is_F_V_stable:=function(I)
+            assert2 I subset J;
+            I_Qm0:=sub<Qm0 | [qm0(z) : z in ZBasis(I) ]>;
+            IFV_Qm0:=sub<Qm0 | &cat[[z,FQm0(z),VQm0(z)] : z in Generators(I_Qm0)] >;
+            vprintf Algorithm_2,3 : "[I_Q+F_Q(I_Q)+V_Q(I_Q):I_Q] = %o\n",Index(IFV_Qm0,sub<IFV_Qm0|I_Qm0>);
+            return I_Qm0 eq IFV_Qm0;
+        end function;
+
+        WR_F_V_idls:=[ ];
+        vprintf Algorithm_2,2 : "Started checking for F-V stability:";
+        for iI in [1..#candidates] do
+            vprintf Algorithm_2,3 : "\nfor the %oth ideal from candidates:",iI;
+            I:=WR!!candidates[iI];
+            if is_F_V_stable(I) then
+                vprintf Algorithm_2,2 : "y";
+                Append(~WR_F_V_idls,I);
+            else
+                vprintf Algorithm_2,2 : "n";
+            end if;
+        end for;
+        vprintf Algorithm_2,2 : "\n";
+    end if;
 
     Delta_isom_classes_WR_F_V:=[ ];
-    vprintf Algorithm_2,2 : "Started checking for F-V stability:";
     delta_inverses_mult_rings:=[];
-    for iI in [1..#candidates] do
-        vprintf Algorithm_2,3 : "\nfor the %oth ideal from candidates:",iI;
-        I:=WR!!candidates[iI];
-        if is_F_V_stable(I) then
-            vprintf Algorithm_2,2 : "y";
-            assert Order(I) eq WR;
-            // For each WR{F,V}-ideal (or WR'{F',V'}-ideal) I we compute Delta^-1((I:I)).
-            // This will be the p-part (or the (0,1)-part) of the endomorphism ring. Since
-            // computing Delta^-1 of something is expensive, we store it in case more than one
-            // I share the same multiplicator ring (I:I) in A.
-            mI:=MultiplicatorRing(I);
-            t:=exists(S){pair[2]:pair in delta_inverses_mult_rings|pair[1] eq mI};
-            if not t then
-                Sid:=DeltaInverseIdeal(isog,WR!!OneIdeal(mI));
-                S:=Order(ZBasis(Sid));
-                assert Sid eq Order(Sid)!!OneIdeal(S);
-                Append(~delta_inverses_mult_rings,<mI,S>);
-            end if;
-            I`DeltaEndomorphismRing:=S;
-            Append(~Delta_isom_classes_WR_F_V,I);
-        else
-            vprintf Algorithm_2,2 : "n";
+    for iI in [1..#WR_F_V_idls] do
+        I:=WR_F_V_idls[iI];
+        assert Order(I) eq WR;
+        // For each WR{F,V}-ideal (or WR'{F',V'}-ideal) I we compute Delta^-1((I:I)).
+        // This will be the p-part (or the (0,1)-part) of the endomorphism ring. Since
+        // computing Delta^-1 of something is expensive, we store it in case more than one
+        // I share the same multiplicator ring (I:I) in A.
+        mI:=MultiplicatorRing(I);
+        t:=exists(S){pair[2]:pair in delta_inverses_mult_rings|pair[1] eq mI};
+        if not t then
+            Sid:=DeltaInverseIdeal(isog,WR!!OneIdeal(mI));
+            S:=Order(ZBasis(Sid));
+            assert Sid eq Order(Sid)!!OneIdeal(S);
+            Append(~delta_inverses_mult_rings,<mI,S>);
         end if;
+        I`DeltaEndomorphismRing:=S;
+        Append(~Delta_isom_classes_WR_F_V,I);
     end for;
-    vprintf Algorithm_2,2 : "\n";
 
     return Delta_isom_classes_WR_F_V;
 end intrinsic;
