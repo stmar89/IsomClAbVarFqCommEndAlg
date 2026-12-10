@@ -22,8 +22,8 @@
 // Copyright 2024, S. Marseglia
 /////////////////////////////////////////////////////
 
+declare verbose Algorithm_1,3;
 declare verbose Algorithm_2,3;
-declare verbose Algorithm_3,3;
 
 declare attributes IsogenyClassFq : DieudonneAlgebraCommEndAlg,
                                     ExponentsWType,
@@ -187,13 +187,13 @@ intrinsic WRIdealsWithFVStableExtensionToOA(isog::IsogenyClassFq,slopes::MonStgE
     if slopes eq "(0,1)" then
         plE:=plE01;;
         plA:=&cat[PlacesOfDieudonneAlgebraSortedBySigmaAbovePlaceOfQF(isog,nu):nu in plE]; // sorted by sigma !!!
-        vprintf Algorithm_2,1 : "Defining WR_plE...";
+        vprintf Algorithm_1,1 : "Defining WR_plE...";
         // We compute the W'_R-isomorphim classes of W'_R-ideals.
         k:=Valuation(Index(OA,WR),p);
         WR_plE:=Order( ZBasis(WR) cat ZBasis(OA!!&*[ P^(k*RamificationIndex(P)) : P in plA ]));
-        vprintf Algorithm_2,1 : "done\n";
-        vprintf Algorithm_2,1 : "[OA:WR] = %o\n",Index(OA,WR);
-        vprintf Algorithm_2,1 : "[OA:WR_plE] = %o\n",Index(OA,WR_plE);
+        vprintf Algorithm_1,1 : "done\n";
+        vprintf Algorithm_1,1 : "[OA:WR] = %o\n",Index(OA,WR);
+        vprintf Algorithm_1,1 : "[OA:WR_plE] = %o\n",Index(OA,WR_plE);
     elif slopes eq "all" then
         plE:=plE0 cat plE01 cat plE1;
         plA:=&cat[PlacesOfDieudonneAlgebraSortedBySigmaAbovePlaceOfQF(isog,nu):nu in plE]; // sorted by sigma !!!
@@ -212,8 +212,8 @@ intrinsic WRIdealsWithFVStableExtensionToOA(isog::IsogenyClassFq,slopes::MonStgE
         exps_plE:=ExponentsDual(isog);
     end if;
 
-    vprintf Algorithm_2,2 : "F-V stable O_A' ideals = %o \n",StripWhiteSpace(Sprint(exps_plE));
-    vprintf Algorithm_2,2 : "nice_unifs = %o\n",StripWhiteSpace(Sprint(PrintSeqAlgEtQElt(nice_unifs)));
+    vprintf Algorithm_1,2 : "F-V stable O_A' ideals = %o \n",StripWhiteSpace(Sprint(exps_plE));
+    vprintf Algorithm_1,2 : "nice_unifs = %o\n",StripWhiteSpace(Sprint(PrintSeqAlgEtQElt(nice_unifs)));
 
     if slopes eq "(0,1)" then
         wk:=[ WR!!I : I in WKICM(WR_plE)];
@@ -221,9 +221,9 @@ intrinsic WRIdealsWithFVStableExtensionToOA(isog::IsogenyClassFq,slopes::MonStgE
         // we use duality and sigma
         wk:=WeakEquivalenceClassMonoidWR(isog);
     end if;
-    vprintf Algorithm_2,1 : "number of W_R'-isomorphism classes = %o\n",#wk;
+    vprintf Algorithm_1,1 : "number of W_R'-isomorphism classes = %o\n",#wk;
 
-    vprintf Algorithm_2,1 : "Computing candidates...";
+    vprintf Algorithm_1,1 : "Computing candidates...";
     output:=[];
     for iI->I in wk do
         S:=MultiplicatorRing(I);
@@ -238,9 +238,9 @@ intrinsic WRIdealsWithFVStableExtensionToOA(isog::IsogenyClassFq,slopes::MonStgE
         end for;
         _,_,gammas:=UnitGroupQuotientAtSlopeFixedBySigma(isog,S,slopes);
         II:=[ ((d^-1)*g)*I : d in deltas, g in gammas ];
-        vprintf Algorithm_2,2 : "\n\tiI = %3o  #deltas = %3o #gammas = %3o valsJ = %o",
+        vprintf Algorithm_1,2 : "\n\tiI = %3o  #deltas = %3o #gammas = %3o valsJ = %o",
                                  iI,#deltas,#gammas,StripWhiteSpace(Sprint(valsJ));
-        vprintf Algorithm_2,3 : "\n\tvaluations of the of extensions O_A' of the ideals in II = %o",
+        vprintf Algorithm_1,3 : "\n\tvaluations of the of extensions O_A' of the ideals in II = %o",
                                  StripWhiteSpace(Sprint([[Valuation(OA!!ii,P):P in plA]:ii in II])); 
                                  // computing this info might take a lot of time.
         assert2 forall{ d : d in deltas | not IsZeroDivisor(d) };
@@ -249,8 +249,8 @@ intrinsic WRIdealsWithFVStableExtensionToOA(isog::IsogenyClassFq,slopes::MonStgE
         assert3 forall{ i : i in II | [Valuation(OA!!i,P):P in plA] in exps_plE };
         output cat:=II;
     end for;
-    vprintf Algorithm_2,1 : "done\n";
-    vprintf Algorithm_2,1 : "number of Delta'-isomorphism classes with FV-stable extension to O_A' = %o\n",#output;
+    vprintf Algorithm_1,1 : "done\n";
+    vprintf Algorithm_1,1 : "number of Delta'-isomorphism classes with FV-stable extension to O_A' = %o\n",#output;
     return output;
 end intrinsic;
 
@@ -299,47 +299,47 @@ intrinsic IsomorphismClassesDieudonneModulesCommEndAlg(isog::IsogenyClassFq,slop
     assert JOA subset OA;
     J:=WR!!JOA;
     ZBasisLLL(J);
-    vprintf Algorithm_3,2 : "vals of the F-V stable OA-ideal J chosen for the container = %o\n",
+    vprintf Algorithm_2,2 : "vals of the F-V stable OA-ideal J chosen for the container = %o\n",
                             [Valuation(OA!!J,P) : P in plA];
 
-    vprintf Algorithm_3,1 : "Delta-scaling the %o candidates into J...",#candidates;
+    vprintf Algorithm_2,1 : "Delta-scaling the %o candidates into J...",#candidates;
     candidates,m0:=DeltaScaleInside(isog,J,candidates);
-    vprintf Algorithm_3,1 : "done\n";
+    vprintf Algorithm_2,1 : "done\n";
 
     if IncreaseMinimumPrecisionForSemilinearFVBy gt 0 then
         m0_old:=m0;
         m0+:=IncreaseMinimumPrecisionForSemilinearFVBy;
-        vprintf Algorithm_3:"Incresing m0 from to %o, using IncreaseMinimumPrecisionForSemilinearFVBy\n",m0_old,m0;
+        vprintf Algorithm_2:"Incresing m0 from to %o, using IncreaseMinimumPrecisionForSemilinearFVBy\n",m0_old,m0;
     end if;
     //m1:=m0+10; "WARNING: m0 is forced now from ",m0,"to",m1; m0:=m1; //for debugging
 
-    vprintf Algorithm_3 : "m0 = %o\n",m0;
+    vprintf Algorithm_2 : "m0 = %o\n",m0;
 
-    vprintf Algorithm_3 : "Computing Qm0,qm0,FQm0,VQm0...";
+    vprintf Algorithm_2 : "Computing Qm0,qm0,FQm0,VQm0...";
     if not dual then
         Qm0,qm0,FQm0,VQm0,den_ideal:=SemilinearOperatorsWType(isog,J,m0,slopes);
     elif dual then
         Qm0,qm0,FQm0,VQm0,den_ideal:=SemilinearOperatorsDualComp(isog,J,m0);
     end if;
     assert IsPowerOf(#Qm0,CharacteristicFiniteField(isog));
-    vprintf Algorithm_3 : "done\n";
+    vprintf Algorithm_2 : "done\n";
 
     is_F_V_stable:=function(I)
         assert2 I subset J;
         I_Qm0:=sub<Qm0 | [qm0(z) : z in ZBasis(I) ]>;
         IFV_Qm0:=sub<Qm0 | &cat[[z,FQm0(z),VQm0(z)] : z in Generators(I_Qm0)] >;
-        vprintf Algorithm_3,3 : "[I_Q+F_Q(I_Q)+V_Q(I_Q):I_Q] = %o\n",Index(IFV_Qm0,sub<IFV_Qm0|I_Qm0>);
+        vprintf Algorithm_2,3 : "[I_Q+F_Q(I_Q)+V_Q(I_Q):I_Q] = %o\n",Index(IFV_Qm0,sub<IFV_Qm0|I_Qm0>);
         return I_Qm0 eq IFV_Qm0;
     end function;
 
     Delta_isom_classes_WR_F_V:=[ ];
-    vprintf Algorithm_3,2 : "Started checking for F-V stability:";
+    vprintf Algorithm_2,2 : "Started checking for F-V stability:";
     delta_inverses_mult_rings:=[];
     for iI in [1..#candidates] do
-        vprintf Algorithm_3,3 : "\nfor the %oth ideal from candidates:",iI;
+        vprintf Algorithm_2,3 : "\nfor the %oth ideal from candidates:",iI;
         I:=WR!!candidates[iI];
         if is_F_V_stable(I) then
-            vprintf Algorithm_3,2 : "y";
+            vprintf Algorithm_2,2 : "y";
             assert Order(I) eq WR;
             // For each WR{F,V}-ideal (or WR'{F',V'}-ideal) I we compute Delta^-1((I:I)).
             // This will be the p-part (or the (0,1)-part) of the endomorphism ring. Since
@@ -356,10 +356,10 @@ intrinsic IsomorphismClassesDieudonneModulesCommEndAlg(isog::IsogenyClassFq,slop
             I`DeltaEndomorphismRing:=S;
             Append(~Delta_isom_classes_WR_F_V,I);
         else
-            vprintf Algorithm_3,2 : "n";
+            vprintf Algorithm_2,2 : "n";
         end if;
     end for;
-    vprintf Algorithm_3,2 : "\n";
+    vprintf Algorithm_2,2 : "\n";
 
     return Delta_isom_classes_WR_F_V;
 end intrinsic;

@@ -101,7 +101,7 @@
     end function;
 
     //SetVerbose("DieudonneModules",2);
-    //SetVerbose("Algorithm_3",2);
+    //SetVerbose("Algorithm_2",2);
     SetAssertions(2);
     SetDebugOnError(true);
 

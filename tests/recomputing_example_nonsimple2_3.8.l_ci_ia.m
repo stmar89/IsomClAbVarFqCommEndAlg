@@ -17,8 +17,8 @@
 
 //    SetVerbose("alpha_at_precision",2);
 //    SetVerbose("DieudonneModules",2);
+//    SetVerbose("Algorithm_1",2);
 //    SetVerbose("Algorithm_2",2);
-//    SetVerbose("Algorithm_3",2);
 
     PP<x>:=PolynomialRing(Integers());
 
