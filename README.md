@@ -37,7 +37,7 @@ Details
 --
 
 For complete descriptions and more details we refer to the [`List of commands`](https://github.com/stmar89/IsomClAbVarFqCommEndAlg/blob/main/doc/ListOfCommands.md).
-Use the magma command `AttachSpec("spec")` after opening magma in the folder where you have downloaded the repo.
+Use the magma command `AttachSpec("spec")` after opening magma in the folder where you have downloaded the reposotory.
 
 As of `v1.1.0-alpha`, the program allows the user to chose two slightly different methods to compute and represent the isomorphism classes. They are regulated by the parameters `slopes` and `slopesDieudonneModules` which can take the values `"(0,1)"` and `"all"`. We stress that the method `"(0,1)"` is mathematically identical to the one implemented in `v1.0.2` described in the referenced paper together with the [`accompanying appendix`](Computational_Appendix.pdf) , while the method `"all"` is an undocumented but easy generalization. The differences between the two methods are detailed in the next paragraph. The method `"(0,1)"` is the default. In the example above, if one wants to use the method `"all"` use `iso:=IsomorphismClassesCommEndAlg(isog:slopesDieudonneModules:="all");` instead.
 
@@ -72,8 +72,14 @@ Changelog
   This version has been tested with Magma 2.29-6.
 - <code>v1.0.2</code> Bugfix:
   * The representative function returned with `units_quotient_fixed_sigma` now gives representatives which are units at all places of `OA'` and not just modulo `ff_prod`. See Remark IV in the [`accompanying appendix`](Computational_Appendix.pdf).</li>
+  * The representative function returned with `units_quotient_fixed_sigma` now gives representatives which are units at all places of `OA'` and not just modulo `ff_prod`. See Remark IV in the [`accompanying appendix`](Computational_Appendix.pdf).</li>
+  * A bug occurring when `gP` is strictly greater than 2 has been fixed. </li>
+  * Fixed precision issues while calling `Truncate` in combination with taking roots or logs.</li>
+  * Included a new intrinsic to compute a-numbers; see `aNumber`.</li>
+  * A bug in `IsomorphismClassesAwayFromLocalLocalCommEndAlg` regarding sorting of singular primes is fixed.</li>
+  * We included a spec file for dependencies; see `depends.spec`.</li>
   
-  This version has been tested with Magma 2.29-7.
+  This version has been tested with Magma 2.29-10.
   
   The bug above did not affect the content of the paper referenced below.
   
@@ -81,7 +87,7 @@ Changelog
   * New functionality: The computation of the isomorphism classes now can be performed in two different ways using methods `"(0,1)"` or `"all"`.
   * Code refactoring: The large monolithic intrinsics `DieudonneAlgebraCommEndAlg` and `IsomorphismClassesDieudonneModulesCommEndAlg` have been divided into several intermediate intrinsics. Several functions returned as output by `DieudonneAlgebraCommEndAlg` are now their own intrinsics. We refer to the documentation for a description of the new intriniscs.
  
-  This version has been tested with Magma 2.29-7.
+  This version has been tested with Magma 2.29-10.
 
 References
 --
