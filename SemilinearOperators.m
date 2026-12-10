@@ -848,7 +848,7 @@ end intrinsic;
 
 intrinsic SemilinearOperators(isog::IsogenyClassFq)->GrpAb,Map,Map,Map,AlgEtQIdl,RngIntElt,AlgEtQIdl,MonStgElt
 {Returns the attribute SemilinearOperatorsWType of the isogeny class.}
-    require assigned isog`SemilinearOperatorsWType xor assigned SemilinearOperatorsDualComp : "Run first IsomorphismClassesDieudonneModules(isog)";
+    require assigned isog`SemilinearOperatorsWType xor assigned isog`SemilinearOperatorsDualComp : "Run first IsomorphismClassesDieudonneModules(isog)";
     if assigned isog`SemilinearOperatorsWType then
         output:=isog`SemilinearOperatorsWType;
     else 
