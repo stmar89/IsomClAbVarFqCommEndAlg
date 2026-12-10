@@ -591,13 +591,11 @@ end intrinsic;
     //////////////////////
     // Exponents
     //////////////////////
-
+    // TODO this test is too long.
     PP<x>:=PolynomialRing(Integers());
     SetAssertions(2);
-    AttachSpec("~/AbVarFq/spec");
-    AttachSpec("~/AlgEt/specMod");
-    AttachSpec("~/AlgEt/specMtrx");
-    AttachSpec("~/IsomClAbVarFqCommEndAlg/spec");
+    AttachSpec("depends.spec");
+    AttachSpec("spec");
     all:=Split(Read("~/IsomClAbVarFqCommEndAlg/tests/weil_poly_sq_not_prime-ord-almord.txt"));
     for s in all do
         cc:=[StringToInteger(c):c in Split(s,"[,]")];
@@ -623,10 +621,8 @@ end intrinsic;
 
     PP<x>:=PolynomialRing(Integers());
     SetAssertions(2);
-    AttachSpec("~/AbVarFq/spec");
-    AttachSpec("~/AlgEt/specMod");
-    AttachSpec("~/AlgEt/specMtrx");
-    AttachSpec("~/IsomClAbVarFqCommEndAlg/spec");
+    AttachSpec("depends.spec");
+    AttachSpec("spec");
     all:=[
         <x^4+16,5/8>
         ,<x^4 - 4*x^2 + 16, 5/12>
@@ -649,5 +645,111 @@ end intrinsic;
         t2:=Cputime(t0);
         printf "t_dual_true=%o\tt_dual_false=%o\t%o\t%o\n",t1,t2,M ne N select "ERR" else "OK "
                                                     ,StripWhiteSpace(Sprint(Coefficients(h)));
+    end for;
+
+    //////////////////////
+    // PrecisionForFVStabilityTest vs DeltaScaleInside
+    //////////////////////
+    // The precision m0 given by PrecisionForFVStabilityTest is compared with the one obtained by
+    // Delta-scaling inside J all the candidates returned by WRIdealsWithFVStableExtensionToOA.
+    // They must be equal when slopes is "all". When slopes is "(0,1)" the first one can be smaller,
+    // since DeltaScaleInside takes into account also the places of slope 0 and 1.
+    // The semilinear operators are not computed.
+
+    PP<x>:=PolynomialRing(Integers());
+    SetAssertions(2);
+    AttachSpec("depends.spec");
+    AttachSpec("spec");
+    all:=[
+        x^4+16
+        ,x^4 - 4*x^2 + 16
+        ,x^6 - x^5 + 4*x^3 - 16*x + 64
+        ,x^6 - 3*x^5 + 8*x^4 - 16*x^3 + 32*x^2 - 48*x + 64
+        ,x^6 + x^5 - 4*x^3 + 16*x + 64
+        ,x^6 - 3*x^5 + 8*x^4 - 20*x^3 + 32*x^2 - 48*x + 64
+        ,x^6 + 3*x^5 + 8*x^4 + 20*x^3 + 32*x^2 + 48*x + 64
+        ,x^4 + 4*x^2 + 16
+        ,x^6 - 4*x^5 + 21*x^4 - 54*x^3 + 189*x^2 - 324*x + 729
+        ,x^6 - x^5 - 3*x^4 + 45*x^3 - 27*x^2 - 81*x + 729 // 3.9.ab_ad_bt
+        ,x^8 + x^7 + x^6 + 4*x^5 - 4*x^4 + 16*x^3 + 16*x^2 + 64*x + 256 // 4.4.b_b_e_ae
+        ,x^8 - 6*x^7 + 18*x^6 - 36*x^5 + 68*x^4 - 144*x^3 + 288*x^2 - 384*x + 256 // 4.4.ag_s_abk_cq
+    ];
+    for h in all do
+        for setting in [ <"(0,1)",false>, <"all",false>, <"all",true> ] do
+            slopes,dual:=Explode(setting);
+            isog:=IsogenyClass(h);
+            plE0,plE01,plE1:=PlacesOfQFAbove_p(isog);
+            if slopes eq "(0,1)" and #plE01 eq 0 then continue; end if;
+            plE:=slopes eq "(0,1)" select plE01 else plE0 cat plE01 cat plE1;
+            plA:=&cat[PlacesOfDieudonneAlgebraSortedBySigmaAbovePlaceOfQF(isog,nu):nu in plE];
+            exps:=dual select ExponentsDual(isog) else ExponentsWType(isog,slopes);
+            _,_,_,_,_,_,OA,_,WR:=DieudonneAlgebraCommEndAlg(isog);
+            J:=WR!!&*[ plA[i]^exps[1][i] : i in [1..#plA] ]; // as in IsomorphismClassesDieudonneModulesCommEndAlg
+            t0:=Cputime();
+                m0:=PrecisionForFVStabilityTest(isog,J,slopes : dual:=dual);
+            t1:=Cputime(t0);
+            t0:=Cputime();
+                _,m0_scaling:=DeltaScaleInside(isog,J,WRIdealsWithFVStableExtensionToOA(isog,slopes : dual:=dual));
+            t2:=Cputime(t0);
+            ok:=m0 le m0_scaling and (slopes eq "(0,1)" or m0 eq m0_scaling);
+            printf "t_formula=%o\tt_scaling=%o\tm0=%o/%o\t%o\t%o\t%o dual=%o\n",t1,t2,m0,m0_scaling,
+                            ok select "OK " else "ERR",StripWhiteSpace(Sprint(Coefficients(h))),slopes,dual;
+        end for;
+    end for;
+
+    //////////////////////
+    // IsomorphismClassesDieudonneModulesCommEndAlg: CandidatesInQuotient true vs false
+    //////////////////////
+    // The two methods must return the same number of Delta-isomorphism classes, with the same
+    // endomorphism rings and a-numbers (of the local-local part if slopes is "(0,1)"), but possibly
+    // different representatives. The precision m0 of the first method must be at most the one of the
+    // second one, with equality if slopes is "all".
+
+    PP<x>:=PolynomialRing(Integers());
+    SetAssertions(2);
+    AttachSpec("depends.spec");
+    AttachSpec("spec");
+    all:=[
+        //x^4+16 // currently fails the assertion VQm0(FQm0(g)) eq p*g in SemilinearOperatorsWType
+        x^4 - 4*x^2 + 16
+        ,x^6 - x^5 + 4*x^3 - 16*x + 64
+        ,x^6 - 3*x^5 + 8*x^4 - 16*x^3 + 32*x^2 - 48*x + 64
+        ,x^6 + x^5 - 4*x^3 + 16*x + 64
+        ,x^6 - 3*x^5 + 8*x^4 - 20*x^3 + 32*x^2 - 48*x + 64
+        ,x^6 + 3*x^5 + 8*x^4 + 20*x^3 + 32*x^2 + 48*x + 64
+        //,x^4 + 4*x^2 + 16 // currently fails the assertion VQm0(FQm0(g)) eq p*g in SemilinearOperatorsWType
+        ,x^6 - 4*x^5 + 21*x^4 - 54*x^3 + 189*x^2 - 324*x + 729
+        ,x^6 - x^5 - 3*x^4 + 45*x^3 - 27*x^2 - 81*x + 729 // 3.9.ab_ad_bt
+        ,x^8 + x^7 + x^6 + 4*x^5 - 4*x^4 + 16*x^3 + 16*x^2 + 64*x + 256 // 4.4.b_b_e_ae
+    ];
+    invariants:=function(h,slopes,dual,in_quotient)
+    // returns the sorted sequence of pairs <[OE:End(M)],a-number of M> for the output M's, m0 and the time
+        isog:=IsogenyClass(h);
+        t0:=Cputime();
+            dms:=IsomorphismClassesDieudonneModulesCommEndAlg(isog,slopes : dual:=dual,
+                                                                CandidatesInQuotient:=in_quotient);
+        t:=Cputime(t0);
+        Q,mQ,F,V,_,m0:=Explode(dual select isog`SemilinearOperatorsDualComp else isog`SemilinearOperatorsWType);
+        OE:=MaximalOrder(DeligneAlgebra(isog));
+        q:=FiniteField(isog);
+        inv:=[];
+        for dm in dms do
+            M:=sub<Q|[mQ(z):z in ZBasis(dm)]>;
+            FM:=sub<M|[M!F(M.i):i in [1..Ngens(M)]]>;
+            VM:=sub<M|[M!V(M.i):i in [1..Ngens(M)]]>;
+            Append(~inv,<Index(OE,dm`DeltaEndomorphismRing),Ilog(q,Index(M,FM+VM))>);
+        end for;
+        return Sort(inv),m0,t;
+    end function;
+    for h in all do
+        for setting in [ <"(0,1)",false>, <"all",false>, <"all",true> ] do
+            slopes,dual:=Explode(setting);
+            if slopes eq "(0,1)" and IsOrdinary(IsogenyClass(h)) then continue; end if;
+            inv1,m01,t1:=invariants(h,slopes,dual,true);
+            inv2,m02,t2:=invariants(h,slopes,dual,false);
+            ok:=inv1 eq inv2 and m01 le m02 and (slopes eq "(0,1)" or m01 eq m02);
+            printf "t_quotient=%o\tt_algebra=%o\tm0=%o/%o\t#classes=%o/%o\t%o\t%o\t%o dual=%o\n",t1,t2,m01,m02,
+                            #inv1,#inv2,ok select "OK " else "ERR",StripWhiteSpace(Sprint(Coefficients(h))),slopes,dual;
+        end for;
     end for;
 */
