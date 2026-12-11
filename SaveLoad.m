@@ -86,11 +86,18 @@ intrinsic SaveAbVarFqCommEndAlg(classes::SeqEnum[AbelianVarietyFq])->MonStgElt
     R:=Order(classes[1,1]);
     assert assigned isog`SemilinearOperatorsWType;
     Qm0,qm0,FQm0,VQm0,den_idl,m0,J:=Explode(isog`SemilinearOperatorsWType);
-    _,zbJ:=PrintSeqAlgEtQElt(ZBasis(J));
-    _,zbden:=PrintSeqAlgEtQElt(ZBasis(den_idl));
-    _,imgsF:=PrintSeqAlgEtQElt([(FQm0(Qm0.i))@@qm0 : i in [1..Ngens(Qm0)]]); //in J
-    _,imgsV:=PrintSeqAlgEtQElt([(VQm0(Qm0.i))@@qm0 : i in [1..Ngens(Qm0)]]); //in J
-    slinop_str:=Sprintf("<%o,%o,%o,%o,%o>",m0,zbJ,zbden,imgsF,imgsV);
+    // F and V are saved by their values on a Z-basis zbJ of J, as elements of J, and not by their
+    // values on the generators of Qm0. The generators of Qm0 depend on the Z-basis that J had when
+    // Qm0 was created, and AlgEt can replace the Z-basis stored in J afterwards (see ReplaceZBasis
+    // in AlgEt): so they cannot be recovered from the Z-basis of J printed here. The quotient map
+    // qm0 does not change when the Z-basis of J is replaced, hence the values below are correct
+    // for every Z-basis zbJ of J. See LoadAbVarFqCommEndAlg for how F and V are recovered.
+    zbJ:=ZBasis(J);
+    _,zbJ_str:=PrintSeqAlgEtQElt(zbJ);
+    _,zbden_str:=PrintSeqAlgEtQElt(ZBasis(den_idl));
+    _,imgsF_str:=PrintSeqAlgEtQElt([(FQm0(qm0(z)))@@qm0 : z in zbJ]); //in J
+    _,imgsV_str:=PrintSeqAlgEtQElt([(VQm0(qm0(z)))@@qm0 : z in zbJ]); //in J
+    slinop_str:=Sprintf("<%o,%o,%o,%o,%o>",m0,zbJ_str,zbden_str,imgsF_str,imgsV_str);
 
     output:="<" cat E cat "," cat A cat "," cat WR cat "," cat 
                 ends_str cat "," cat 
@@ -129,25 +136,41 @@ intrinsic LoadAbVarFqCommEndAlg(isog::IsogenyClassFq,input::MonStgElt)->SeqEnum[
 
     slinop:=input[9];
     m0:=slinop[1];
-    J:=Ideal(WR,[A!z:z in slinop[2]]);
-    J`ZBasis:=[A!z : z in slinop[2]]; // the ideal creation does an HNF of the ZBasis.
-                                      // this messes up the info about the quotient below.
+    zbJ:=[A!z:z in slinop[2]]; // the Z-basis of J on which F and V are saved
+    J:=Ideal(WR,zbJ);
     den_idl:=Ideal(WR,[A!z:z in slinop[3]]);
     p:=CharacteristicFiniteField(isog);
     assert p^m0*J subset den_idl;
+    // The generators of Qm0 depend on the Z-basis stored in J, which need not be zbJ.
     Qm0,qm0:=Quotient(J,den_idl);
     assert Index(J,den_idl) eq #Qm0;
-    imgsF:=[A!z:z in slinop[4]];
-    imgsV:=[A!z:z in slinop[5]];
+    imgsF:=[A!z:z in slinop[4]]; // imgsF[j] in J represents F(zbJ[j]) modulo den_idl
+    imgsV:=[A!z:z in slinop[5]]; // imgsV[j] in J represents V(zbJ[j]) modulo den_idl
+    // Strings produced by earlier versions of SaveAbVarFqCommEndAlg contain the values of F and V
+    // on the generators of Qm0, which are usually fewer than the elements of zbJ.
+    require #imgsF eq #zbJ and #imgsV eq #zbJ : "The input string must be produced by the current version of SaveAbVarFqCommEndAlg.";
     assert forall{z:z in imgsF|z in J};
     assert forall{z:z in imgsV|z in J};
     imgsF:=[qm0(z):z in imgsF];
     imgsV:=[qm0(z):z in imgsV];
-    FQm0:=hom<Qm0->Qm0|imgsF>;
-    VQm0:=hom<Qm0->Qm0|imgsV>;
+    // The images of the generators of Qm0: if x in J is a preimage of Qm0.i, then
+    // x = sum_j c_j*zbJ[j] with c_j integers, since zbJ is a Z-basis of J, and hence
+    // F(Qm0.i) = sum_j c_j*F(qm0(zbJ[j])), and similarly for V.
+    coords:=AbsoluteCoordinates([ Qm0.i@@qm0 : i in [1..Ngens(Qm0)] ],zbJ);
+    coords:=[ ChangeUniverse(c,Integers()) : c in coords ]; // fails if a coordinate is not an integer
+    FQm0:=hom<Qm0->Qm0 | [ &+[ c[j]*imgsF[j] : j in [1..#zbJ] ] : c in coords ]>;
+    VQm0:=hom<Qm0->Qm0 | [ &+[ c[j]*imgsV[j] : j in [1..#zbJ] ] : c in coords ]>;
     assert forall{i:i in [1..Ngens(Qm0)] | FQm0(VQm0(Qm0.i)) eq p*Qm0.i};
     assert forall{i:i in [1..Ngens(Qm0)] | VQm0(FQm0(Qm0.i)) eq p*Qm0.i};
-    isog`SemilinearOperatorsWType:=<Qm0,qm0,FQm0,VQm0,den_idl,m0,J>;
+    if GetAssertions() ge 2 then
+        // the loaded Dieudonne modules are contained in J and their images in Qm0 are F,V-stable
+        for dm in dms do
+            assert2 dm subset J;
+            dmQ:=sub<Qm0 | [ qm0(z) : z in ZBasis(dm) ]>;
+            assert2 sub<Qm0 | [ Qm0 | FQm0(g) : g in Generators(dmQ) ] cat [ Qm0 | VQm0(g) : g in Generators(dmQ) ]> subset dmQ;
+        end for;
+    end if;
+    isog`SemilinearOperatorsWType:=<Qm0,qm0,FQm0,VQm0,den_idl,m0,J,slopes>; // as in SemilinearOperatorsWType
     return output;
 end intrinsic;
 
