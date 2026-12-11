@@ -24,21 +24,16 @@
         isog:=IsogenyClass(h);
         iso_test:=LoadAbVarFqCommEndAlg(isog,str);
         assert #iso eq #iso_test;
-        _,J,dJ,Q,qm,F,V:=SemilinearOperators(isog);
+        Q,qm,F,V,dJ,_,J:=SemilinearOperators(isog); // of the loaded isogeny class
         assert #Q eq #Quotient(J,dJ);
         for i in [1..#iso_test] do
             I,M,L,S:=IsomDataCommEndAlg(iso[i]);
             II,MM,LL,SS:=IsomDataCommEndAlg(iso_test[i]);
-            _:=I eq 2*I; //to assign the Hash
-            _:=II eq 2*II; //to assign the Hash
-            _:=M eq 2*M; //to assign the Hash
-            _:=MM eq 2*MM; //to assign the Hash
-            _:=L eq 2*L; //to assign the Hash
-            _:=LL eq 2*LL; //to assign the Hash
-            assert II`Hash eq I`Hash;
-            assert MM`Hash eq M`Hash;
-            assert LL`Hash eq L`Hash;
-            assert S`Hash eq SS`Hash;
+            // myHash depends only on the lattice: it can be compared across the two isogeny classes
+            assert myHash(II) eq myHash(I);
+            assert myHash(MM) eq myHash(M);
+            assert myHash(LL) eq myHash(L);
+            assert myHash(S) eq myHash(SS);
             assert MM subset J;
             MQ:=sub<Q|[qm(z):z in ZBasis(MM)]>;
             FMQ:=sub<Q|[F(MQ.i):i in [1..Ngens(MQ)]]>;
