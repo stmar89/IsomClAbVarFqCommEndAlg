@@ -798,9 +798,27 @@ intrinsic SemilinearOperatorsDualComp(isog::IsogenyClassFq,J::AlgEtQIdl,m0::RngI
             assert forall{g:g in images_gens_Qm0_1[Hnu]|g in J};
         end for;
         delta_inv:=CRT([PPs_m0_1[Hmu]^a:Hmu in Hnus],[delta_inv_nus[Hmu]:Hmu in Hnus]);
-        J_Jnus,Jnus_J:=ChineseRemainderTheoremFunctions(JOA,[PPs_m0[Hmu]:Hmu in Hnus]); // precision m0
+        // F is glued from its components at the places nu: for each generator of Qm0 we need an
+        // element of JOA which is congruent to images_gens_Qm0[nu][i] modulo PPs_m0[nu]*JOA, for every
+        // nu (and similarly for Qm0_1, with PPs_m0_1). The ideals I_nu=PPs_m0[nu] of OA are pairwise
+        // coprime. Let e_nu in OA be the idempotents of the Chinese remainder theorem, that is,
+        // e_nu = 1 mod I_nu and e_nu = 0 mod I_mu for mu ne nu. For a_nu in JOA, the element
+        // x = sum_mu e_mu*a_mu satisfies, for every nu,
+        //      x - a_nu = (e_nu-1)*a_nu + sum_{mu ne nu} e_mu*a_mu, which is in I_nu*JOA,
+        // since e_nu-1 and the e_mu with mu ne nu are in I_nu. This determines x modulo the product
+        // of the I_nu*JOA, which is what F needs.
+        glue_at_places:=function(Is)
+        // Given a sequence Is of pairwise coprime integral OA-ideals, returns a function which sends a
+        // sequence as of elements of JOA, one for each ideal, to an element x of JOA such that x-as[i]
+        // is in Is[i]*JOA for every i.
+            N:=#Is;
+            _,Ss_S:=ChineseRemainderTheoremFunctions(Is); // from AlgEt: the inverse map OA^N -> OA
+            es:=[ Ss_S([ i eq j select One(A) else Zero(A) : i in [1..N] ]) : j in [1..N] ];
+            return func< as | &+[ es[j]*as[j] : j in [1..N] ] >;
+        end function;
+        Jnus_J:=glue_at_places([PPs_m0[Hmu]:Hmu in Hnus]); // precision m0
         FQm0:=hom<Qm0->Qm0| [qm0(Jnus_J([images_gens_Qm0[Hmu][i]:Hmu in Hnus])) : i in [1..Ngens(Qm0)] ]>;
-        J_Jnus,Jnus_J:=ChineseRemainderTheoremFunctions(JOA,[PPs_m0_1[Hmu]:Hmu in Hnus]); // precision m0+1
+        Jnus_J:=glue_at_places([PPs_m0_1[Hmu]:Hmu in Hnus]); // precision m0+1
         FQm0_1:=hom<Qm0_1->Qm0_1| [qm0_1(Jnus_J([images_gens_Qm0_1[Hmu][i]:Hmu in Hnus])) : i in [1..Ngens(Qm0_1)] ]>;
         assert forall{ x : x in Generators(Qm0_1) | FQm0(pr(x)) eq pr(FQm0_1(x))};
         // in the next assert's, we check that FQm0^a and FQm0_1^a are equal to multiplication by pi_A
@@ -978,6 +996,28 @@ end intrinsic;
             assert forall{ i : i in [1..Ngens(Q)] | V(F(Q.i)) eq p*Q.i and F(V(Q.i)) eq p*Q.i };
             printf ".";
         end for;
+    end for;
+    // The operators of SemilinearOperatorsDualComp, used when dual is true. F is glued from its components
+    // at the places above p with the idempotents of the Chinese remainder theorem (before 2026-12-14, with
+    // ChineseRemainderTheoremFunctions(J,Is) of the removed file CRT_expansion.m: on the classes of
+    // tests/test_Pols.m both gave the same F, V and duals). The numbers of classes are regression values,
+    // computed with this package on 2026-12-14 (commit 441be9c): there is no independent count of them.
+    for pair in [ <x^4-x^3+12*x^2-9*x+81,15>, <x^4-2*x^3+18*x^2-18*x+81,20>, <x^4-4*x^2+16,6> ] do
+        h,n:=Explode(pair);
+        isog:=IsogenyClass(h);
+        p:=CharacteristicFiniteField(isog);
+        dms:=IsomorphismClassesDieudonneModulesCommEndAlg(isog,"all" : dual:=true); // computes the operators
+        assert #IsomorphismClassesCommEndAlg(isog : dual:=true) eq n;
+        Q,qm,F,V,dJ,_,J:=SemilinearOperators(isog);
+        assert #Q eq #Quotient(J,dJ);
+        assert Ngens(Q) gt 0;
+        assert forall{ i : i in [1..Ngens(Q)] | V(F(Q.i)) eq p*Q.i and F(V(Q.i)) eq p*Q.i };
+        // the Dieudonne modules are F,V-stable in Q
+        for M in dms do
+            MQ:=sub< Q | [ qm(z) : z in ZBasis(M) ] >;
+            assert forall{ g : g in Generators(MQ) | F(g) in MQ and V(g) in MQ };
+        end for;
+        printf ".";
     end for;
     SetAssertions(1);
     printf " all good!";

@@ -8,18 +8,6 @@ together with an ideal I of OA such that OA'/S' = (OA/I)/(S/I).</em>
 <em>Given an isogeny class isog, an order S in the DieudonneAlgebra and string variable slopes with values "0","(0,1)","1" or "all", returns the triple U,u where U=OA'^\*/S'^\*Delta(OE'^\*), where ' denotes the 0,(0,1),1 or p-part, the map u:U->OA together a list of representatives in OA of U.</em>
 
 
-## List of instrinsics in ./CRT_expansion.m:
-
-> <pre><b>ChineseRemainderTheoremFunctions</b>(J::AlgEtQIdl,Is::SeqEnum[AlgEtQIdl])-> Map,Map</pre>
-<em>Given a fractional S-ideal J and sequence Is of N integral fractional S-ideals I_1,\ldots,I_N, pairwise coprime, returns a map J \to J^N representing the natural isomorphism J/I\*J \to J/I_1\*J x ... x J/I_N\*J, where I=\prod_i I_i, and a map J^N \to J representing the inverse.</em>
-
-> <pre><b>LocalGenerators</b>(J::AlgEtQIdl,P::AlgEtQIdl)->SeqEnum[AlgEtQElt]</pre>
-<em>Given a fractional R-ideal J and a maximal ideal P of R, returns a sequence of elements of J that generates the localization of J at P.</em>
-
-> <pre><b>LocalGenerators</b>(J::AlgEtQIdl,Ps::SeqEnum[AlgEtQIdl])->SeqEnum[AlgEtQElt]</pre>
-<em>Given a fractional R-ideal J and a sequence Ps of maximal ideal P of R, returns a sequence of elements of J that generates the localization of J at each P in Ps.</em>
-
-
 ## List of instrinsics in ./CreationAbVarFq.m:
 
 > <pre><b>IsomDataCommEndAlg</b>(A::AbelianVarietyFq)->AlgEtQIdl,AlgEtQIdl,AlgEtQIdl,AlgEtQOrd</pre>
