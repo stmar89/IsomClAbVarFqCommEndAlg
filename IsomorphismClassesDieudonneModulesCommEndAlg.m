@@ -753,3 +753,31 @@ end intrinsic;
         end for;
     end for;
 */
+
+/* TESTS
+
+    printf "### Testing IsomorphismClassesDieudonneModulesCommEndAlg:";
+    //AttachSpec("depends.spec"); AttachSpec("spec");
+    SetAssertions(2);
+    PP<x>:=PolynomialRing(Integers());
+    // The expected numbers are regression values: they were computed with this package on 2026-12-14
+    // (commit a5a546c). There is no independent count of them.
+    // The two methods "(0,1)" and "all" are also compared with each other: they give the same number when
+    // the isogeny class has no part of slope 0 or 1, as for the first three classes (supersingular). The
+    // last one is 3.4.a_ad_c, which has parts of slope 0 and 1 (and a singular prime of slope 0).
+    // The first three classes are among those of the bug fixed in 4d69d77 (asserts at assertion level 2 in
+    // SemilinearOperatorsWType).
+    data:=[ <x^4+16,3,3>, <x^4+4*x^2+16,14,14>, <x^4+2*x^3+8*x^2+8*x+16,4,4>, <x^6-3*x^4+2*x^3-12*x^2+64,2,18> ];
+    for d in data do
+        h,n01,nall:=Explode(d);
+        for slopes in ["(0,1)","all"] do
+            // a new isogeny class for each method: the semilinear operators are stored in it
+            isog:=IsogenyClass(h);
+            dm:=IsomorphismClassesDieudonneModulesCommEndAlg(isog,slopes);
+            assert #dm eq (slopes eq "(0,1)" select n01 else nall);
+            printf ".";
+        end for;
+    end for;
+    SetAssertions(1);
+    printf " all good!";
+*/

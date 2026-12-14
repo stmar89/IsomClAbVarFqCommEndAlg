@@ -273,10 +273,8 @@ end intrinsic;
     
     PP<x>:=PolynomialRing(Integers());
     SetAssertions(2);
-    AttachSpec("~/AbVarFq/spec");
-    AttachSpec("~/AlgEt/specMod");
-    AttachSpec("~/AlgEt/specMtrx");
-    AttachSpec("~/IsomClAbVarFqCommEndAlg/spec");
+    AttachSpec("depends.spec");
+    AttachSpec("spec");
     all:=Split(Read("tests/weil_poly_sq_not_prime-ord-almord.txt"));
     for s in all do
         cc:=[StringToInteger(c):c in Split(s,"[,]")];
@@ -296,4 +294,27 @@ end intrinsic;
 
 
 
+*/
+
+/* TESTS
+
+    printf "### Testing PrimesOfSAbove_p:";
+    //AttachSpec("depends.spec"); AttachSpec("spec");
+    SetAssertions(2);
+    PP<x>:=PolynomialRing(Integers());
+    // For every overorder S of WR, the primes of S above p of slope 0, (0,1) and 1 form a partition of the
+    // primes of S above p. 3.4.a_ad_c has primes of all three kinds, x^4+16 is supersingular.
+    for h in [ x^6-3*x^4+2*x^3-12*x^2+64, x^4+16 ] do
+        isog:=IsogenyClass(h);
+        p:=CharacteristicFiniteField(isog);
+        _,_,_,_,_,_,_,_,WR:=DieudonneAlgebraCommEndAlg(isog);
+        for S in OverOrders(WR) do
+            p0,p01,p1:=PrimesOfSAbove_p(isog,S);
+            pp:=PrimesAbove(p*OneIdeal(S));
+            assert #p0+#p01+#p1 eq #pp and Seqset(p0 cat p01 cat p1) eq Seqset(pp);
+        end for;
+        printf ".";
+    end for;
+    SetAssertions(1);
+    printf " all good!";
 */

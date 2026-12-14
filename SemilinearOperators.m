@@ -865,10 +865,8 @@ end intrinsic;
     
     PP<x>:=PolynomialRing(Integers());
     SetAssertions(2);
-    AttachSpec("~/AbVarFq/spec");
-    AttachSpec("~/AlgEt/specMod");
-    AttachSpec("~/AlgEt/specMtrx");
-    AttachSpec("~/IsomClAbVarFqCommEndAlg/spec");
+    AttachSpec("depends.spec");
+    AttachSpec("spec");
     all:=Split(Read("~/IsomClAbVarFqCommEndAlg/tests/weil_poly_sq_not_prime-ord-almord.txt"));
     m0:=10;
     for s in all do
@@ -912,10 +910,8 @@ end intrinsic;
 
     PP<x>:=PolynomialRing(Integers());
     SetAssertions(2);
-    AttachSpec("~/AbVarFq/spec");
-    AttachSpec("~/AlgEt/specMod");
-    AttachSpec("~/AlgEt/specMtrx");
-    AttachSpec("~/IsomClAbVarFqCommEndAlg/spec");
+    AttachSpec("depends.spec");
+    AttachSpec("spec");
     m0:=10;
     all:=[
           [15625,-9375,3125,-725,125,-15,1],   // 1,0,0 FIXED, 788 not always occurring
@@ -958,4 +954,31 @@ end intrinsic;
         end try;
     end for;
 
+*/
+
+/* TESTS
+
+    printf "### Testing SemilinearOperators:";
+    //AttachSpec("depends.spec"); AttachSpec("spec");
+    SetAssertions(2);
+    PP<x>:=PolynomialRing(Integers());
+    // The first two classes are among those of the bug fixed in 4d69d77: the exponent M was too small, so V
+    // was not well defined on the quotient Q=J/dJ, and the asserts of SemilinearOperatorsWType (V(F(x)) = p*x
+    // and the semilinearity of V, at assertion level 2) failed. The last one is 3.4.a_ad_c, which has parts
+    // of slope 0 and 1. Here we check also, on the generators of Q, that V(F(x)) = F(V(x)) = p*x.
+    for h in [ x^4+16, x^4+2*x^3+8*x^2+8*x+16, x^6-3*x^4+2*x^3-12*x^2+64 ] do
+        for slopes in ["(0,1)","all"] do
+            // a new isogeny class for each method: the semilinear operators are stored in it
+            isog:=IsogenyClass(h);
+            p:=CharacteristicFiniteField(isog);
+            _:=IsomorphismClassesDieudonneModulesCommEndAlg(isog,slopes); // computes the operators
+            Q,qm,F,V,dJ,_,J:=SemilinearOperators(isog);
+            assert #Q eq #Quotient(J,dJ);
+            assert Ngens(Q) gt 0;
+            assert forall{ i : i in [1..Ngens(Q)] | V(F(Q.i)) eq p*Q.i and F(V(Q.i)) eq p*Q.i };
+            printf ".";
+        end for;
+    end for;
+    SetAssertions(1);
+    printf " all good!";
 */

@@ -182,10 +182,8 @@ end intrinsic;
     SetDebugOnError(true);
     SetAssertions(2);
 
-    AttachSpec("~/AbVarFq/spec");
-    AttachSpec("~/AlgEt/specMod");
-    AttachSpec("~/AlgEt/specMtrx");
-    AttachSpec("~/IsomClAbVarFqCommEndAlg/spec");
+    AttachSpec("depends.spec");
+    AttachSpec("spec");
 
     fld:="~/IsomClAbVarFqCommEndAlg/examples/";
     PP<x>:=PolynomialRing(Integers());
@@ -219,4 +217,40 @@ end intrinsic;
         printf "done\n";
     end for;
 
+*/
+
+/* TESTS
+
+    printf "### Testing SaveAbVarFqCommEndAlg and LoadAbVarFqCommEndAlg:";
+    //AttachSpec("depends.spec"); AttachSpec("spec");
+    SetAssertions(2);
+    PP<x>:=PolynomialRing(Integers());
+    // As in tests/TEST.m: the isomorphism classes are saved, loaded in a new isogeny class, and compared. The
+    // loaded Dieudonne modules must be stable under the loaded semilinear operators.
+    for h in [ x^2+9, x^4+2*x^3+8*x^2+8*x+16, x^6-3*x^4+2*x^3-12*x^2+64 ] do
+        for slopes in ["(0,1)","all"] do
+            isog:=IsogenyClass(h);
+            iso:=IsomorphismClassesCommEndAlg(isog : slopesDieudonneModules:=slopes);
+            str:=SaveAbVarFqCommEndAlg(iso);
+            isog_test:=IsogenyClass(h);
+            iso_test:=LoadAbVarFqCommEndAlg(isog_test,str);
+            assert #iso eq #iso_test;
+            Q,qm,F,V,dJ,_,J:=SemilinearOperators(isog_test); // of the loaded isogeny class
+            assert #Q eq #Quotient(J,dJ);
+            for i in [1..#iso] do
+                I,M,L,S:=IsomDataCommEndAlg(iso[i]);
+                II,MM,LL,SS:=IsomDataCommEndAlg(iso_test[i]);
+                // myHash depends only on the lattice: it can be compared across the two isogeny classes
+                assert myHash(II) eq myHash(I) and myHash(MM) eq myHash(M);
+                assert myHash(LL) eq myHash(L) and myHash(SS) eq myHash(S);
+                assert MM subset J;
+                MQ:=sub< Q | [ qm(z) : z in ZBasis(MM) ] >;
+                assert sub< Q | [ F(MQ.j) : j in [1..Ngens(MQ)] ] > subset MQ;
+                assert sub< Q | [ V(MQ.j) : j in [1..Ngens(MQ)] ] > subset MQ;
+            end for;
+            printf ".";
+        end for;
+    end for;
+    SetAssertions(1);
+    printf " all good!";
 */

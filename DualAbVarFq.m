@@ -156,10 +156,8 @@ end intrinsic;
 
     PP<x>:=PolynomialRing(Integers());
     SetAssertions(2);
-    AttachSpec("~/AbVarFq/spec");
-    AttachSpec("~/AlgEt/specMod");
-    AttachSpec("~/AlgEt/specMtrx");
-    AttachSpec("~/IsomClAbVarFqCommEndAlg/spec");
+    AttachSpec("depends.spec");
+    AttachSpec("spec");
     all:=[
         <x^4+16,5/8>
         ,<x^4 - 4*x^2 + 16, 5/12>

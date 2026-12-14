@@ -350,10 +350,8 @@ end intrinsic;
 
     PP<x>:=PolynomialRing(Integers());
     SetAssertions(2);
-    AttachSpec("~/AbVarFq/spec");
-    AttachSpec("~/AlgEt/specMod");
-    AttachSpec("~/AlgEt/specMtrx");
-    AttachSpec("~/IsomClAbVarFqCommEndAlg/spec");
+    AttachSpec("depends.spec");
+    AttachSpec("spec");
     all:=[
         <x^4+16,5/8>
         ,<x^4 - 4*x^2 + 16, 5/12>
@@ -394,3 +392,29 @@ end intrinsic;
 
 
 
+
+/* TESTS
+
+    printf "### Testing IsomorphismClassesCommEndAlg:";
+    //AttachSpec("depends.spec"); AttachSpec("spec");
+    SetAssertions(2);
+    PP<x>:=PolynomialRing(Integers());
+    // The expected numbers are regression values: they were computed with this package on 2026-12-14
+    // (commit a5a546c). There is no independent count of them.
+    // The two methods "(0,1)" and "all" for the Dieudonne modules must give the same number of isomorphism
+    // classes. The classes are the first ones of tests/TEST.m, and 3.4.a_ad_c (the last one), which has
+    // parts of slope 0 and 1.
+    data:=[ <x^4-9*x^3+36*x^2-72*x+64,1>, <x^2-3*x+9,1>, <x^2+9,2>, <x^4+2*x^3+8*x^2+8*x+16,4>,
+            <x^4+4*x^2+16,16>, <x^6-3*x^4+2*x^3-12*x^2+64,20> ];
+    for d in data do
+        h,n:=Explode(d);
+        for slopes in ["(0,1)","all"] do
+            isog:=IsogenyClass(h); // a new isogeny class for each method
+            iso:=IsomorphismClassesCommEndAlg(isog : slopesDieudonneModules:=slopes);
+            assert #iso eq n;
+            printf ".";
+        end for;
+    end for;
+    SetAssertions(1);
+    printf " all good!";
+*/

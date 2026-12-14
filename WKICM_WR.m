@@ -227,10 +227,8 @@ end intrinsic;
     SetDebugOnError(true);
     SetAssertions(2);
 
-    AttachSpec("~/AbVarFq/spec");
-    AttachSpec("~/AlgEt/specMod");
-    AttachSpec("~/AlgEt/specMtrx");
-    AttachSpec("~/IsomClAbVarFqCommEndAlg/spec");
+    AttachSpec("depends.spec");
+    AttachSpec("spec");
 
     fld:="~/IsomClAbVarFqCommEndAlg/examples/";
     PP<x>:=PolynomialRing(Integers());
@@ -276,4 +274,30 @@ end intrinsic;
         printf "%o\tt_old=%o\tt_new=%o\tgnus_0=%o\t%o\n",test,t_old,t_new,gnus,file;
     end for;
        
+*/
+
+/* TESTS
+
+    printf "### Testing WeakEquivalenceClassMonoidWR:";
+    //AttachSpec("depends.spec"); AttachSpec("spec");
+    SetAssertions(2);
+    PP<x>:=PolynomialRing(Integers());
+    // 3.4.a_ad_c and 3.4.c_ab_ag: R has a singular prime of slope 0, so the gluing of this file is used
+    // (otherwise WeakEquivalenceClassMonoidWR calls WKICM(WR)). The output is compared with WKICM(WR) of
+    // AlgEt, computed in a new isogeny class: the numbers of classes, and the indices of their
+    // multiplicator rings in OA.
+    for h in [ x^6-3*x^4+2*x^3-12*x^2+64, x^6+2*x^5-x^4-6*x^3-4*x^2+32*x+64 ] do
+        isog:=IsogenyClass(h);
+        _,_,_,_,_,_,OA:=DieudonneAlgebraCommEndAlg(isog);
+        wk:=WeakEquivalenceClassMonoidWR(isog);
+        isog_test:=IsogenyClass(h);
+        _,_,_,_,_,_,OA_test,_,WR_test:=DieudonneAlgebraCommEndAlg(isog_test);
+        wk_test:=WKICM(WR_test);
+        assert #wk eq #wk_test;
+        assert Sort([ Index(OA,MultiplicatorRing(I)) : I in wk ]) eq
+               Sort([ Index(OA_test,MultiplicatorRing(I)) : I in wk_test ]);
+        printf ".";
+    end for;
+    SetAssertions(1);
+    printf " all good!";
 */

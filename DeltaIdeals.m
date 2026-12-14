@@ -225,10 +225,8 @@ end intrinsic;
     PP<x>:=PolynomialRing(Integers());
     //SetAssertions(2);
     //SetDebugOnError(true);
-    AttachSpec("~/AbVarFq/spec");
-    AttachSpec("~/AlgEt/specMod");
-    AttachSpec("~/AlgEt/specMtrx");
-    AttachSpec("~/IsomClAbVarFqCommEndAlg/spec");
+    AttachSpec("depends.spec");
+    AttachSpec("spec");
     all:=[
     //    x^6+3*x^5+3*x^4+x^3+9*x^2+27*x+27,
     //    x^6+6*x^5+20*x^4+50*x^3+100*x^2+150*x+125,

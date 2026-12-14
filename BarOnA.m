@@ -89,10 +89,8 @@ end intrinsic;
     SetDebugOnError(true);
     SetAssertions(2);
 
-    AttachSpec("~/AbVarFq/spec");
-    AttachSpec("~/AlgEt/specMod");
-    AttachSpec("~/AlgEt/specMtrx");
-    AttachSpec("~/IsomClAbVarFqCommEndAlg/spec");
+    AttachSpec("depends.spec");
+    AttachSpec("spec");
 
     fld:="~/IsomClAbVarFqCommEndAlg/examples/";
     PP<x>:=PolynomialRing(Integers());
@@ -138,4 +136,31 @@ end intrinsic;
         end for;
     end for;
 
+*/
+
+/* TESTS
+
+    printf "### Testing BarOnOrder and BarOnIdeal:";
+    //AttachSpec("depends.spec"); AttachSpec("spec");
+    SetAssertions(2);
+    PP<x>:=PolynomialRing(Integers());
+    // For every overorder S of WR: bar is an involution on the orders, and it sends the primes of S above p
+    // of slope 0, (0,1) and 1 to the primes of bar(S) above p of slope 1, (0,1) and 0, respectively.
+    // 3.4.a_ad_c has primes of all three kinds, x^4+16 is supersingular.
+    for h in [ x^6-3*x^4+2*x^3-12*x^2+64, x^4+16 ] do
+        isog:=IsogenyClass(h);
+        _,_,_,_,_,_,_,_,WR:=DieudonneAlgebraCommEndAlg(isog);
+        for S in OverOrders(WR) do
+            Sb:=BarOnOrder(isog,S);
+            assert BarOnOrder(isog,Sb) eq S;
+            p0,p01,p1:=PrimesOfSAbove_p(isog,S);
+            q0,q01,q1:=PrimesOfSAbove_p(isog,Sb);
+            assert { BarOnIdeal(isog,P) : P in p0 } eq Seqset(q1);
+            assert { BarOnIdeal(isog,P) : P in p01 } eq Seqset(q01);
+            assert { BarOnIdeal(isog,P) : P in p1 } eq Seqset(q0);
+        end for;
+        printf ".";
+    end for;
+    SetAssertions(1);
+    printf " all good!";
 */
