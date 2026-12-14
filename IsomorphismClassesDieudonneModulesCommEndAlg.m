@@ -112,8 +112,11 @@ wk_at_slopes:=function(isog,slopes)
         end if;
         return isog`WKICM_WR_slopes01;
     elif slopes eq "all" then
-        // we use duality and sigma
-        return WeakEquivalenceClassMonoidWR(isog);
+        // WKICM of AlgEt. Since AlgEt 3c3d11b it is faster than WeakEquivalenceClassMonoidWRSigmaBar (which uses
+        // sigma and bar to compute fewer local classes, but glues them more slowly) on all the test classes
+        // measured on 2026-12-14.
+        _,_,_,_,_,_,_,_,WR:=DieudonneAlgebraCommEndAlg(isog);
+        return WKICM(WR);
     end if;
 end function;
 
@@ -354,7 +357,7 @@ intrinsic PrecisionForFVStabilityTest(isog::IsogenyClassFq,J::AlgEtQIdl,slopes::
 end intrinsic;
 
 intrinsic FVStableWRIdealsInQuotient(isog::IsogenyClassFq,J::AlgEtQIdl,m0::RngIntElt,slopes::MonStgElt : dual:=false)->SeqEnum[AlgEtQIdl]
-{Given an isogeny class isog, a fractional WR-ideal J which is an F-V-stable ideal of the maximal order OA of the DieudonneAlgebra A, an integer m0 at least PrecisionForFVStabilityTest(isog,J,slopes), and slopes equal to "(0,1)" or "all", returns representatives of the Delta-isomorphism classes of the WR\{F,V\}-ideals, or of the W'R\{F',V'\}-ideals, where ' denotes the part of slope in (0,1), if slopes is "(0,1)". These are the same Delta-isomorphism classes obtained by testing the F-V-stability of the output of WRIdealsWithFVStableExtensionToOA, but the candidates are never constructed in A: they are constructed and tested directly in the quotient Q=J/den_ideal returned by SemilinearOperatorsWType (or SemilinearOperatorsDualComp, if dual is true), which is called on J and m0. For each representative I returned by WeakEquivalenceClassMonoidWR (or of the weak equivalence classes of W'R, if slopes is "(0,1)") and each exponent vector of an F-V-stable OA-ideal, the image B in Q of z*I is computed, for a single element z of A. For each unit g returned by UnitGroupQuotientAtSlopeFixedBySigma, the candidate is the image of B by the multiplication by g, which is an automorphism of Q. Only the candidates which are F-V-stable are lifted: the output ideals are the preimages in J of their images in Q. In particular, they are contained in J, they contain den_ideal, and they coincide with J at the places of A not of the given slopes and at the places not above p.}
+{Given an isogeny class isog, a fractional WR-ideal J which is an F-V-stable ideal of the maximal order OA of the DieudonneAlgebra A, an integer m0 at least PrecisionForFVStabilityTest(isog,J,slopes), and slopes equal to "(0,1)" or "all", returns representatives of the Delta-isomorphism classes of the WR\{F,V\}-ideals, or of the W'R\{F',V'\}-ideals, where ' denotes the part of slope in (0,1), if slopes is "(0,1)". These are the same Delta-isomorphism classes obtained by testing the F-V-stability of the output of WRIdealsWithFVStableExtensionToOA, but the candidates are never constructed in A: they are constructed and tested directly in the quotient Q=J/den_ideal returned by SemilinearOperatorsWType (or SemilinearOperatorsDualComp, if dual is true), which is called on J and m0. For each representative I of the weak equivalence classes of WR (or of W'R, if slopes is "(0,1)") and each exponent vector of an F-V-stable OA-ideal, the image B in Q of z*I is computed, for a single element z of A. For each unit g returned by UnitGroupQuotientAtSlopeFixedBySigma, the candidate is the image of B by the multiplication by g, which is an automorphism of Q. Only the candidates which are F-V-stable are lifted: the output ideals are the preimages in J of their images in Q. In particular, they are contained in J, they contain den_ideal, and they coincide with J at the places of A not of the given slopes and at the places not above p.}
     require slopes in {"(0,1)","all"} : "Invalid parameter slopes";
     if dual then
         require slopes eq "all" : "When dual is true, we need to use all slopes";

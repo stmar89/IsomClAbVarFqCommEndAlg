@@ -33,7 +33,7 @@
 
     _,_,_,_,_,_,_,_,WR:=DieudonneAlgebraCommEndAlg(isog);
     t0:=Cputime();
-    new:=#WeakEquivalenceClassMonoidWR(isog);
+    new:=#WeakEquivalenceClassMonoidWRSigmaBar(isog);
     t_new:=Cputime(t0);
 
     isog:=IsogenyClass(h);

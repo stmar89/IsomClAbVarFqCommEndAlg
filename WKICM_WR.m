@@ -35,11 +35,14 @@ local_order:=function(R,P,O,p)
    return S;
 end function;
 
+declare attributes IsogenyClassFq : WKICM_WR_SigmaBar;
+
 glue_local_wks:=function(E,wk_pp,p)
-// Given an order E, an associative array wk_pp indexed by maximal ideals P of E so that wk_pp[P] = WKICM(E_P) 
-// and a rational prime p contained in all P's, returns WKICM(E) by glueing the local info. 
-// Attributes are populated.
-// Almost copy pasted from WkClasses.m
+// Given an order E, an associative array wk_pp indexed by maximal ideals P of E so that wk_pp[P] = WKICM(E_P)
+// and a rational prime p contained in all P's, returns WKICM(E) by glueing the local info.
+// Almost copy pasted from an old version of WkClasses.m of AlgEt.
+// No attribute of AlgEt is set (WKICM, OverOrders, WKICM_bar): AlgEt v1.1.0 expects them sorted and
+// complete, as computed by WKICM and PopulateWKICM_bar of AlgEt.
     pp:=[];
     pp_pows:=[];
     wk_pp_idls:=[];
@@ -100,68 +103,30 @@ glue_local_wks:=function(E,wk_pp,p)
     // asserts
     assert2 forall{ J : J in wk | Order(J) eq E };
     assert2 forall{ J : J in wk | not exists{I : I in wk | I ne J and IsWeakEquivalent(I,J) }  };
-
-    E`WKICM:=wk;
-
-    // We populate the attributes E`OverOrders and S`WKICM_bar for each overorder.
-    // This is needed for the recursion step.
-    // Note that some of the overorders have already the vararg WKICM_bar populated, because, for
-    // example, they were coming from the recursive-1-single-singular-prime part of the code.
-    // In this case, we don't want to add it a second time. Hence we need to keep track of this info.
-    // We do it by using nested AssociativeArrays
-    if not assigned E`OverOrders or exists{S:S in E`OverOrders|not assigned S`WKICM_bar} then
-        oo:=AssociativeArray();
-        for I in wk do
-            S:=MultiplicatorRing(I);
-            ind:=Index(S);
-            if not IsDefined(oo,ind) then
-                oo[ind]:=AssociativeArray();
-                oo[ind][true]:={@ @};
-                oo[ind][false]:=AssociativeArray();
-                oo[ind][false]["orders"]:=[];
-                oo[ind][false]["wkicm_bars"]:=[];
-            end if;
-            if assigned S`WKICM_bar then
-                Include(~oo[ind][true],S);
-            else
-                indS:=Index(oo[ind][false]["orders"],S);
-                if indS eq 0 then //this is the first time we see S.
-                    Append(~oo[ind][false]["orders"],S);
-                    Append(~oo[ind][false]["wkicm_bars"],[S!!I]);
-                else
-                    Append(~oo[ind][false]["wkicm_bars"][indS],S!!I);
-                end if;
-            end if;
-        end for;
-        oo_E:=[];
-        for ind in Keys(oo) do
-            oo_E cat:=Setseq(oo[ind][true]);
-            for iS in [1..#oo[ind][false]["orders"]] do
-                S:=oo[ind][false]["orders"][iS];
-                S`WKICM_bar:=oo[ind][false]["wkicm_bars"][iS];
-                Append(~oo_E,S);
-            end for;
-        end for;
-        E`OverOrders:=oo_E;
-    end if;
-    assert2 &+[ #S`WKICM_bar : S in OverOrders(E) ] eq #wk;
+    // Until 2026-12-14 the attributes WKICM and OverOrders of E and WKICM_bar of the overorders were
+    // populated here, with the overorders unsorted (bug B3 in the plan): removed, see the comment above.
     return wk;
 end function;
 
-intrinsic WeakEquivalenceClassMonoidWR(isog::IsogenyClassFq)->SeqEnum[AlgEtQIdl]
-{We compute the weak equivalence class monoid of WR exploiting the fact that WR is stable the BarOnDieudonneAlgebra and SigmaOnDieudonneAlgebra.}
-    _,_,_,_,A,_,OA,Delta_map,WR:=DieudonneAlgebraCommEndAlg(isog);
-    if not assigned WR`WKICM then
+intrinsic WeakEquivalenceClassMonoidWRSigmaBar(isog::IsogenyClassFq)->SeqEnum[AlgEtQIdl]
+{Returns representatives of the weak equivalence classes of fractional WR-ideals, where WR is defined as in DieudonneAlgebraCommEndAlg. The local classes are computed only at one prime of WR above each prime of slope 0 of Z[F,V] at which WR is singular, and at the prime of slope in (0,1), if any: those at the other primes of slope 0 and at the primes of slope 1 are obtained with the Frobenius sigma and the complex conjugation bar, under which WR is stable. The local classes are then glued. The main algorithm does not use this intrinsic: it uses WKICM(WR) of AlgEt, which is faster. The output is stored in an attribute of isog; no attribute of WR is set.}
+    // Until 2026-12-14 this intrinsic was called WeakEquivalenceClassMonoidWR and was used by the main
+    // algorithm (slopes "all"). With AlgEt 3c3d11b, WKICM(WR) is faster on all the test classes: the
+    // local classes saved by sigma and bar are a small part of the time, most of which is spent in the
+    // gluing, done here with an old copy of the gluing of AlgEt.
+    if not assigned isog`WKICM_WR_SigmaBar then
+        _,_,_,_,A,_,OA,Delta_map,WR:=DieudonneAlgebraCommEndAlg(isog);
         PPs0,PPs01,PPs1:=PrimesOfSAbove_p(isog,WR);
         ff:=Conductor(WR);
-        PPs0:=[PP:PP in PPs0|ff subset PP];
+        PPs0:=[PP:PP in PPs0|ff subset PP]; // the singular primes of WR of slope 0
         p:=CharacteristicFiniteField(isog);
         assert #PPs01 le 1;
-        local_wks:=AssociativeArray(); // to store the wkicm's above each prime
         if #PPs0 eq 0 then
-            // Early exit, we cannot really optimize
-            return WKICM(WR);
+            // Early exit: sigma and bar do not save anything
+            isog`WKICM_WR_SigmaBar:=WKICM(WR);
+            return isog`WKICM_WR_SigmaBar;
         end if;
+        local_wks:=AssociativeArray(); // to store the wkicm's above each prime
 
         // Slope in (0,1), if any.
         if #PPs01 eq 1 then
@@ -172,27 +137,34 @@ intrinsic WeakEquivalenceClassMonoidWR(isog::IsogenyClassFq)->SeqEnum[AlgEtQIdl]
 
         // Slope 0
         q:=FiniteField(isog);
-        _,a:=IsPowerOf(q,p);
         R:=ZFVOrder(isog);
         E:=DeligneAlgebra(isog);
         pi:=PrimitiveElement(E);
         pps:=PrimesAbove(p*R);
         pps0:=[P:P in pps|not pi in P and q/pi in P];
-        if exists{P:P in pps0|GCD(a,Ilog(p,Index(R,P))) gt 1} then
-            OAff,mOAff,sigma:=SigmaOnQuotientOfOA(isog,OA!!ff);
-            apply_sigma:=func<I|Ideal(WR,[z@mOAff@sigma@@mOAff:z in ZBasis(I)] cat ZBasis(ff))>;
-        end if;
+        sigma_computed:=false; // sigma on OA/ff is computed only when it is needed, see below
         PPs0_copy:=PPs0;
-        PPs0_arr:=AssociativeArray();
         for P in pps0 do
+            // the singular primes of WR of slope 0 above P
             above_P:=[PP:PP in PPs0_copy|forall{x:x in Generators(P)|Delta_map(x) in PP}];
-            PPs0_arr[P]:=above_P;
             for Q in above_P do
                 Exclude(~PPs0_copy,Q);
             end for;
+            if #above_P eq 0 then
+                // WR is regular at the primes above P: there is nothing to glue at them. Until
+                // 2026-12-14, above_P[1] below gave the error "Illegal null sequence" (bug B9 in the plan).
+                continue;
+            end if;
             PP:=above_P[1];
             WR_PP:=local_order(WR,PP,OA,p);
             local_wks[PP]:=[WR!!I : I in WKICM(WR_PP)];
+            if #above_P gt 1 and not sigma_computed then
+                // sigma permutes the primes in above_P transitively. Until 2026-12-14, sigma was computed
+                // whenever gcd(a,f_P)>1 for some prime P of slope 0, also when WR is regular above P.
+                OAff,mOAff,sigma:=SigmaOnQuotientOfOA(isog,OA!!ff);
+                apply_sigma:=func<I|Ideal(WR,[z@mOAff@sigma@@mOAff:z in ZBasis(I)] cat ZBasis(ff))>;
+                sigma_computed:=true;
+            end if;
             above_P_sort:={PP};
             for i in [2..#above_P] do
                 PP_old:=PP;
@@ -217,9 +189,9 @@ intrinsic WeakEquivalenceClassMonoidWR(isog::IsogenyClassFq)->SeqEnum[AlgEtQIdl]
         assert3 #output eq #wk_test and 
                 forall{I:I in output|exists{J:J in wk_test|IsWeaklyEquivalent(I,J)}}
                 where wk_test:=WKICM(WR);
-        WR`WKICM:=output;
+        isog`WKICM_WR_SigmaBar:=output;
     end if;
-    return WR`WKICM;
+    return isog`WKICM_WR_SigmaBar;
 end intrinsic;
 
 /*
@@ -250,7 +222,7 @@ end intrinsic;
         isog:=IsogenyClass(h);
         _,_,_,_,_,_,_,_,WR:=DieudonneAlgebraCommEndAlg(isog);
         t0:=Cputime();
-        new:=#WeakEquivalenceClassMonoidWR(isog);
+        new:=#WeakEquivalenceClassMonoidWRSigmaBar(isog);
         t_new:=Cputime(t0);
 
         isog:=IsogenyClass(h);
@@ -278,18 +250,21 @@ end intrinsic;
 
 /* TESTS
 
-    printf "### Testing WeakEquivalenceClassMonoidWR:";
+    printf "### Testing WeakEquivalenceClassMonoidWRSigmaBar:";
     //AttachSpec("depends.spec"); AttachSpec("spec");
     SetAssertions(2);
     PP<x>:=PolynomialRing(Integers());
-    // 3.4.a_ad_c and 3.4.c_ab_ag: R has a singular prime of slope 0, so the gluing of this file is used
-    // (otherwise WeakEquivalenceClassMonoidWR calls WKICM(WR)). The output is compared with WKICM(WR) of
-    // AlgEt, computed in a new isogeny class: the numbers of classes, and the indices of their
-    // multiplicator rings in OA.
-    for h in [ x^6-3*x^4+2*x^3-12*x^2+64, x^6+2*x^5-x^4-6*x^3-4*x^2+32*x+64 ] do
+    // 3.4.a_ad_c and 3.4.c_ab_ag: WR has a singular prime of slope 0, so sigma, bar and the gluing of this
+    // file are used (otherwise WeakEquivalenceClassMonoidWRSigmaBar calls WKICM(WR)). The third class (q=9)
+    // has a prime of slope 0 of Z[F,V] above which WR is regular, which gave an error until 2026-12-14
+    // (bug B9). The output is compared with WKICM(WR) of AlgEt, computed in a new isogeny class: the
+    // numbers of classes, and the indices of their multiplicator rings in OA. No attribute of WR is set.
+    for h in [ x^6-3*x^4+2*x^3-12*x^2+64, x^6+2*x^5-x^4-6*x^3-4*x^2+32*x+64,
+               x^8-2*x^7+20*x^6-22*x^5+198*x^4-198*x^3+1620*x^2-1458*x+6561 ] do
         isog:=IsogenyClass(h);
-        _,_,_,_,_,_,OA:=DieudonneAlgebraCommEndAlg(isog);
-        wk:=WeakEquivalenceClassMonoidWR(isog);
+        _,_,_,_,_,_,OA,_,WR:=DieudonneAlgebraCommEndAlg(isog);
+        wk:=WeakEquivalenceClassMonoidWRSigmaBar(isog);
+        assert not assigned WR`OverOrders;
         isog_test:=IsogenyClass(h);
         _,_,_,_,_,_,OA_test,_,WR_test:=DieudonneAlgebraCommEndAlg(isog_test);
         wk_test:=WKICM(WR_test);
