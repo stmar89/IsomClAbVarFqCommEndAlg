@@ -315,6 +315,12 @@ intrinsic IsomorphismClassesCommEndAlg(isog::IsogenyClassFq : slopesDieudonneMod
     end if;
     isom_DM:=IsomorphismClassesDieudonneModulesCommEndAlg(isog,slopesDieudonneModules : dual:=dual);
     primes:=places_DM cat places_ZFV;
+    // The same order S occurs for several pairs (dm,I). PicardGroup(S) is stored in S by AlgEt, but the
+    // representatives pS(ll) are not, and computing them is expensive. So we compute them once per order S and
+    // keep them in pic_reps, keyed by S: an AssociativeArray uses the intrinsics Hash and eq for orders of
+    // AlgEt, so an order equal to a key, even if not the same object, finds its representatives.
+    // Several abelian varieties then share the same ideal L.
+    pic_reps:=AssociativeArray();
     for dm in isom_DM do
         dm_order:=dm`DeltaEndomorphismRing;
         orders_DM:=[ dm_order : P in places_DM ];
@@ -328,9 +334,13 @@ intrinsic IsomorphismClassesCommEndAlg(isog::IsogenyClassFq : slopesDieudonneMod
             else
                 S:=glue_local_parts_orders(primes, orders);
             end if;
-            PS,pS:=PicardGroup(S);
-            for ll in PS do
-                L:=pS(ll);
+            is_def,reps:=IsDefined(pic_reps,S);
+            if not is_def then
+                PS,pS:=PicardGroup(S);
+                reps:=[ pS(ll) : ll in PS ]; // one for each element of PS, in the order of PS
+                pic_reps[S]:=reps;
+            end if;
+            for L in reps do
                 X:=<I,dm,L,S,slopesDieudonneModules>;
                 Append(~output,X);
             end for;
