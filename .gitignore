@@ -7,3 +7,5 @@ tests/recompute_examples_parallel_output_all.m
 tests/recompute_examples_parallel_output_01.m
 tests/pols_parallel/joblog
 tests/semilin_ops_parallel/joblog
+dev/fast_tests_make/split_tests/
+dev/fast_tests.m
