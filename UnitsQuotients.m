@@ -51,9 +51,10 @@ together with an ideal I of OA such that OA'/S' = (OA/I)/(S/I).}
         primes_S_above_ff:=[ P : P in primes_S | ff subset P];
         if #primes_S_above_ff eq 0 then
             U:=FreeAbelianGroup(0);
-            // with test
+            // with test: y represents a unit of OA', that is, y is a unit at every prime of S of the given slopes
+            // (no prime of primes_S contains ff, so S and OA coincide at these primes).
             trivial_preimage:=function(y)
-                assert2 forall{ P : P in primes_S_above_ff | not y in P };
+                assert2 forall{ P : P in primes_S | not y in P };
                 return Zero(U);
             end function;
             u:=map<U->Algebra(S) | x:->One(S), y:->trivial_preimage(y)>;
@@ -93,11 +94,14 @@ together with an ideal I of OA such that OA'/S' = (OA/I)/(S/I).}
                     plE:=nu0 cat nu01 cat nu1;
                 elif slopes eq "(0,1)" then
                     plE:=nu01;
+                elif slopes eq "0" then
+                    plE:=nu0;
+                elif slopes eq "1" then
+                    plE:=nu1;
                 end if;
                 plA:=&cat[PlacesOfDieudonneAlgebraAbovePlaceOfQF(isog,nu):nu in plE];
                 assert2 forall{P:P in plA|I subset P};
                 assert2 forall{g:g in Generators(R),P in plA|r(g) notin P};
-                assert2 forall{g:g in Generators(U)|u(g) in OA};
                 assert2 forall{g:g in Generators(U)|u(g) in OA};
                 assert2 forall{g:g in Generators(U),P in plA|u(g) notin P};
                 assert3 #{g@@u:g in [u(g):g in U]} eq #U; //this assert is expensive
