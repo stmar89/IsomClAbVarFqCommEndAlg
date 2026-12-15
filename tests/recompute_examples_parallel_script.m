@@ -1,18 +1,15 @@
 /*
-parallel script, to run on screen
-    rm ~/IsomClAbVarFqCommEndAlg/tests/recompute_examples_parallel_output_all.m; \
-    rm ~/IsomClAbVarFqCommEndAlg/tests/recompute_examples_parallel_output_01.m; \
-    parallel -j 7 -a ~/IsomClAbVarFqCommEndAlg/tests/recompute_examples_parallel_input \
-        magma -b h_s:={} ~/IsomClAbVarFqCommEndAlg/tests/recompute_examples_parallel_script.m
+parallel script, to run on screen from the folder tests/
+    rm recompute_examples_parallel_output_all.m; \
+    rm recompute_examples_parallel_output_01.m; \
+    parallel -j 7 -a recompute_examples_parallel_input \
+        magma -b h_s:={} recompute_examples_parallel_script.m
 */
 
     SetAssertions(2);
 
-    AttachSpec("~/AbVarFq/spec");
-    //AttachSpec("~/AlgEt/spec"); // this spec file in is magma since 2.29
-    AttachSpec("~/AlgEt/specMod");
-    AttachSpec("~/AlgEt/specMtrx");
-    AttachSpec("~/IsomClAbVarFqCommEndAlg/spec");
+    AttachSpec("../depends.spec");
+    AttachSpec("../spec");
 
     function Base26Encode(n)
             alphabet := "abcdefghijklmnopqrstuvwxyz";
@@ -116,6 +113,6 @@ printf "%o Using slopesDieudonneModules:=%o and SetAssertions(%o),\n\twe got %o 
             output cat:=Sprintf("\t%o,%o,%o,%o,%o,%o,%o,%o,%o\n",iS,Index(OE,S),#wS,#dmS,#PicardGroup(S),a_nums,is_maximal_at_01(S),contains_OEp(S),ind_min_oo);
         end for;
 
-    file_output:="~/IsomClAbVarFqCommEndAlg/tests/recompute_examples_parallel_output_" * (slopes eq "all" select "all" else "01") * ".m";
+    file_output:="recompute_examples_parallel_output_" * (slopes eq "all" select "all" else "01") * ".m";
     fprintf file_output,"%o",output;
     quit;

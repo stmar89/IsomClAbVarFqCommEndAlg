@@ -1,7 +1,7 @@
 /*
-parallel script, to run on screen
+parallel script, to run on screen from the folder examples/
     rm 2.4.a_e 3.8.l_ci_ia 3.9.ab_ad_bt 4.4.ag_s_abk_cq 4.4.b_b_e_ae && \
-    parallel -a ~/IsomClAbVarFqCommEndAlg/examples/parallel/recompute_examples_parallel_input magma -b c:={} ~/IsomClAbVarFqCommEndAlg/examples/parallel/recompute_examples_parallel_script.m
+    parallel -a parallel/recompute_examples_parallel_input magma -b c:={} parallel/recompute_examples_parallel_script.m
 */
 
     // The next variable determines wheather we save again the isom
@@ -53,14 +53,13 @@ parallel script, to run on screen
     t0:=Cputime();
     iso:=IsomorphismClasses(isog);
     n_iso:=#iso;
-    t1:=Cputime(t0);
-    t1:=Truncate(t1) div 60; // in minutes
+    t1:=Round(Cputime(t0)); // in seconds
 
-    printf "isogeny class %o \tisomorphism classes %o\tcomputed in %o minutes\n",label,n_iso,t1;
+    printf "isogeny class %o \tisomorphism classes %o\tcomputed in %o seconds\n",label,n_iso,t1;
 
     // to SAVE again the output
     if SAVE then
-        fld:="~/IsomClAbVarFqCommEndAlg/examples/";
+        fld:="./"; // the script is run from the folder examples/
         assert label notin Split(Pipe("ls " cat fld,"r"));
         str:=SaveAbVarFqCommEndAlg(iso);
         fprintf fld*label,"%o",str;
