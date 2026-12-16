@@ -3,6 +3,7 @@
 UnitsQuotients.m
 CreationAbVarFq.m
 PrimesIsog.m
+pAdicEmbeddings.m
 DieudonneModules.m
 BarOnA.m
 Sigma.m
