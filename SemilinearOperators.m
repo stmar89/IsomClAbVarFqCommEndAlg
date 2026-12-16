@@ -744,6 +744,13 @@ intrinsic SemilinearOperatorsDualComp(isog::IsogenyClassFq,J::AlgEtQIdl,m0::RngI
             delta_inv_nus[Hnu]:=One(A);
             delta_inv_nus[Hnub]:=One(A);
             alpha,q_alpha:=AlphaDualAtNonConjStablePlace(isog,nu,m_conj_pairs);
+            // Property (*) (alpha*bar(alpha)*delta = p*sigma(delta) and delta=bar(delta)) at nu and bar(nu),
+            // where delta=1. At nu it reads alpha_nu*bar(alpha_nub)=p, where alpha_nub=bar(q_alpha)/p^(a-1)
+            // is the alpha at bar(nu) constructed below and q_alpha=q/alpha_nu. So it is equivalent to
+            // alpha_nu*q_alpha=q modulo p^(m0+1+a-1) locally at nu, that is, modulo p^(m0+1) after the division
+            // by p^(a-1). At bar(nu) it is the conjugate of the same equation. Note that alpha and q_alpha are
+            // correct only at nu, so we use the ideal PPs[nu]^k, which is p^k locally at nu and 1 elsewhere.
+            assert2 alpha*q_alpha-p^a in PPs[Hnu]^(m0+a);
             q_alpha_b:=bar_onA(q_alpha);
             // alpha and q_alpha are computed correctly at nu, but can be non-zero at mu!=nu.
             // The following CRTs solve this problem. Without it, mult^-1 and Js_toJ could trigger issues.
@@ -779,6 +786,13 @@ intrinsic SemilinearOperatorsDualComp(isog::IsogenyClassFq,J::AlgEtQIdl,m0::RngI
             // alpha is computed correctly at nu, but can be non-zero at mu!=nu.
             // The following CRT solve this problem. Without it, Js_toJ could trigger issues.
             alpha:=CRT(PPs_m3,[Hmu eq Hnu select alpha else Zero(A):Hmu in Hnus]);
+            // Property (*) at nu: delta=bar(delta) and alpha*bar(alpha)*delta = p*sigma(delta).
+            // In terms of delta_inv=delta^-1 the second one reads alpha*bar(alpha)*sigma(delta_inv) = p*delta_inv.
+            // We check both modulo PPs_m0_1[nu], that is, modulo p^(m0+1) locally at nu, the precision at
+            // which F is computed. Since nu=bar(nu), and sigma maps each place of A above nu to a place above nu,
+            // the components at nu of both sides depend only on the components at nu of alpha and delta_inv.
+            assert2 bar_onA(delta_inv)-delta_inv in PPs_m0_1[Hnu];
+            assert2 alpha*bar_onA(alpha)*(delta_inv@qOA@sigma_QOA@@qOA)-p*delta_inv in PPs_m0_1[Hnu];
             delta_inv_nus[Hnu]:=delta_inv;
             images_gens_Qm0[Hnu]:=[alpha*(Qm0.i@@qm0@qOA@sigma_QOA@@qOA) : i in [1..Ngens(Qm0)]];
             images_gens_Qm0_1[Hnu]:=[alpha*(Qm0_1.i@@qm0_1@qOA@sigma_QOA@@qOA): i in [1..Ngens(Qm0_1)]];
@@ -791,6 +805,8 @@ intrinsic SemilinearOperatorsDualComp(isog::IsogenyClassFq,J::AlgEtQIdl,m0::RngI
             // alpha is computed correctly at nu, but can be non-zero at mu!=nu.
             // The following CRT solve this problem. Without it, Js_toJ could trigger issues.
             alpha:=CRT(PPs_m3,[Hmu eq Hnu select alpha else Zero(A):Hmu in Hnus]);
+            // Property (*) at nu, where delta=1: alpha*bar(alpha)=p, modulo p^(m0+1) locally at nu.
+            assert2 alpha*bar_onA(alpha)-p in PPs_m0_1[Hnu];
             delta_inv_nus[Hnu]:=One(A);
             images_gens_Qm0[Hnu]:=[alpha*(Qm0.i@@qm0@qOA@sigma_QOA@@qOA) : i in [1..Ngens(Qm0)]];
             images_gens_Qm0_1[Hnu]:=[alpha*(Qm0_1.i@@qm0_1@qOA@sigma_QOA@@qOA): i in [1..Ngens(Qm0_1)]];
