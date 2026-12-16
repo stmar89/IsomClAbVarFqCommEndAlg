@@ -41,7 +41,27 @@
 
 declare verbose pAdicEmbeddings,2;
 
-declare attributes IsogenyClassFq : pAdicEmbeddingsData;
+declare attributes IsogenyClassFq : pAdicEmbeddingsData,
+                                    pAdicEmbeddingsGaloisData; // <S,psi>: the p-adic Galois data of h and the
+                                    // indices psi[k] of the root of h which is the image of the Frobenius
+                                    // under the k-th complex embedding; see pAdicEmbeddingValues
+
+/////////////////////////////////////////////////////
+// Local functions
+/////////////////////////////////////////////////////
+
+embedding_value:=function(E,z,r)
+// The image of z in E under the embedding which sends the Frobenius F to the root r of the Weil polynomial,
+// as an element of the field of fractions of the ring of r. We write z as a polynomial in F and evaluate it
+// at r. A rational coefficient with p in the denominator does not coerce into the ring of the root, so we
+// clear the denominator D, evaluate an integral polynomial, and divide by D in the field of fractions.
+    F:=PrimitiveElement(E);
+    n:=AbsoluteDimension(E);
+    Mpow:=Matrix(Rationals(),[ AbsoluteCoordinates(F^i) : i in [0..n-1] ]);
+    g:=Polynomial(Rationals(),Eltseq(Solution(Mpow,Vector(Rationals(),AbsoluteCoordinates(z)))));
+    D:=LCM([ Denominator(cc) : cc in Coefficients(g) ]);
+    return FieldOfFractions(Parent(r))!Evaluate(PolynomialRing(Integers())!(D*g),r) / D;
+end function;
 
 /////////////////////////////////////////////////////
 // pAdicEmbeddingsData
@@ -203,9 +223,28 @@ The output is stored in an attribute of the isogeny class: the identification is
             end for;
         end if;
         isog`pAdicEmbeddingsData:=<nus,place,slot>;
+        // the data of the identification, for pAdicEmbeddingValues: the p-adic Galois data and, for every
+        // complex embedding, the index of the p-adic root which is the image of the Frobenius
+        isog`pAdicEmbeddingsGaloisData:=<S,psi>;
         vprint pAdicEmbeddings : "pAdicEmbeddingsData : end";
     end if;
     return Explode(isog`pAdicEmbeddingsData);
+end intrinsic;
+
+/////////////////////////////////////////////////////
+// Values of the p-adic embeddings
+/////////////////////////////////////////////////////
+
+intrinsic pAdicEmbeddingValues(isog::IsogenyClassFq, z::AlgEtQElt, prec::RngIntElt) -> SeqEnum
+{Given an element z of the commutative endomorphism algebra E of the isogeny class and a precision prec, returns the sequence of the images of z under the p-adic embeddings of E, computed with precision prec in the uniformizer of the ring of the p-adic roots of the Weil polynomial. The k-th image is the one of the embedding which corresponds to HomsToC(E)[k] under the identification of an algebraic closure of Qp with C fixed by pAdicEmbeddingsData, so that it induces the place and the slot given by that intrinsic. The images lie in the field of fractions of the ring of the roots, and can be zero divisors only if z is.}
+    _:=pAdicEmbeddingsData(isog); // fixes the identification, if it has not been fixed yet
+    S:=isog`pAdicEmbeddingsGaloisData[1];
+    psi:=isog`pAdicEmbeddingsGaloisData[2];
+    E:=Algebra(ZFVOrder(isog));
+    require Parent(z) cmpeq E : "the element must belong to the commutative endomorphism algebra of the isogeny class";
+    require prec gt 0 : "the precision must be positive";
+    rp:=[ GaloisRoot(i,S : Prec:=prec) : i in [1..#psi] ];
+    return [ embedding_value(E,z,rp[psi[k]]) : k in [1..#psi] ];
 end intrinsic;
 
 /////////////////////////////////////////////////////
