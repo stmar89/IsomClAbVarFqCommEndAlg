@@ -52,12 +52,17 @@
 // residue degree of v. The group chi^(l)(U_l) is the span of these vectors. This is Proposition 3.7(b) of
 // the delta-note; see Proposition 3.6(c) for the description of X and Proposition 3.8 for its properties.
 //
-// At l=2 the conductor of the norm character is no longer the maximal ideal and the computation above does
-// not apply: if 2 ramifies in E/E^+ and the group obtained from the odd primes is not everything, then the
-// returned group is a subgroup of X, and the second return value of the intrinsic is false. Note that the
-// group which is returned is always contained in X, so a pair which is predicted to be admissible is
-// admissible, while a pair which is not predicted to be so may still be admissible when the second return
-// value is false.
+// At l=2 the conductor of the norm character is no longer the maximal ideal and the computation above
+// does not apply. If B is maximal at 2, no formula is needed: the unit group is the product of the O_v^*
+// over the places v|2 of E^+, and the norm character is onto at each place ramified in E, so the image of
+// chi^(2) is spanned by the vectors with a single 1, in the component of each such place. Otherwise the
+// symbols are computed one by one, as Hilbert symbols of the units of a finite quotient of B: by
+// Proposition 3.7(a) the character kills 1+8*O_(E^+), so the units of B/(B meet 8*O_(E^+)) suffice.
+// The only step which can fail is Magma's HilbertSymbol at a dyadic place; if it does, the group which is
+// returned is a subgroup of X and the second return value of the intrinsic is false. The group which is
+// returned is in any case contained in X, so a pair which is predicted to be admissible is admissible,
+// while a pair which is not predicted to be so may still be admissible when the second return value is
+// false.
 
 declare verbose ObstructionGroup,2;
 
@@ -80,8 +85,52 @@ intersection_with_real_subalgebra:=function(R,Ep,mp)
     return Order([ &+[ U[j][k]*basp[k] : k in [1..g] ] : j in [1..g] ]);
 end function;
 
+// Given the totally real subalgebra Ep of E, the inclusion mp:Ep->E and an element x of mp(Ep), it
+// returns the element y of Ep with mp(y)=x. The map mp has no inverse rule, so y is found by solving a
+// linear system in coordinates with respect to the absolute basis of Ep.
+preimage_in_real_subalgebra:=function(Ep,mp,x)
+    basp:=AbsoluteBasis(Ep);
+    W:=Matrix(Rationals(),[ AbsoluteCoordinates(mp(b)) : b in basp ]);
+    y:=Solution(W,Matrix(Rationals(),[ AbsoluteCoordinates(x) ]));
+    out:=&+[ y[1][k]*basp[k] : k in [1..#basp] ];
+    assert mp(out) eq x;
+    return out;
+end function;
+
+// The generators of the image of chi^(2), as vectors of F_2^t written additively. Here B=R meet E^+, the
+// components of Ep are the E_i^+, and gammap is the element (pi-bar(pi))^2 of E^+, so that E_i is
+// E_i^+(sqrt(gamma_i)) and the local norm symbol (r,E_i/E_i^+)_v is the Hilbert symbol of r and gamma_i
+// at v. By Proposition 3.7(a) of the delta-note the character kills 1+8*O_(E^+), since the conductor
+// exponent of the norm character at a place v above 2 is at most 2e_v+1, while 8*O has valuation 3e_v
+// there; so it factors through the units of B/(B meet 8*O), whose generators are enough. Only the places
+// above 2 contribute: at the other places of E_i^+ the symbol of a 2-adic unit is trivial.
+dyadic_sign_vectors:=function(B,Ep,gammap,t)
+    I:=(B!!(8*OneIdeal(MaximalOrder(Ep)))) meet B; // B meet 8*O_(E^+)
+    U,u:=ResidueRingUnits(B,I);
+    nfsp:=Components(Ep);
+    // for each component: the field, gamma_i in it, and the primes above 2
+    data:=[* *];
+    for i in [1..t] do
+        Kp:=nfsp[i];
+        Append(~data,<Kp!Components(gammap)[i],[ pr[1] : pr in Decomposition(MaximalOrder(Kp),2) ]>);
+    end for;
+    out:=[];
+    for G in Generators(U) do
+        r:=u(G);
+        col:=[];
+        for i in [1..t] do
+            gi,vs:=Explode(data[i]);
+            syms:=[ HilbertSymbol(nfsp[i]!Components(r)[i],gi,v) : v in vs ];
+            assert forall{ s : s in syms | s in {1,-1} };
+            Append(~col,&*syms eq 1 select 0 else 1);
+        end for;
+        Append(~out,col);
+    end for;
+    return out;
+end function;
+
 intrinsic ObstructionGroup(isog::IsogenyClassFq) -> ModTupFld,BoolElt
-{Given an isogeny class of abelian varieties over a finite field with commutative endomorphism algebra E, with Weil polynomial h=h_1*...*h_t, it returns the obstruction group X of the isogeny class as a subspace of the F_2-vector space of dimension t, under the identification (-1)^b <-> b, the i-th coordinate corresponding to the i-th component of E, that is, to the i-th irreducible factor of h. Admissibility of a pair (delta,PHI) can be changed at the factors of a subset S of the components precisely when the corresponding vector lies in X, so every pair is admissible if and only if X is everything. The second return value says whether X is computed exactly: it is false only when 2 ramifies in E/E^+ and the group found is not everything, in which case the output is a subgroup of X. The output is stored in an attribute populated on demand.}
+{Given an isogeny class of abelian varieties over a finite field with commutative endomorphism algebra E, with Weil polynomial h=h_1*...*h_t, it returns the obstruction group X of the isogeny class as a subspace of the F_2-vector space of dimension t, under the identification (-1)^b <-> b, the i-th coordinate corresponding to the i-th component of E, that is, to the i-th irreducible factor of h. Admissibility of a pair (delta,PHI) can be changed at the factors of a subset S of the components precisely when the corresponding vector lies in X, so every pair is admissible if and only if X is everything. The second return value says whether X is computed exactly: it is false only if the computation of the symbols at a dyadic place fails, in which case the output is a subgroup of X. The output is stored in an attribute populated on demand.}
     if not assigned isog`ObstructionGroup then
         vprint ObstructionGroup : "ObstructionGroup : start";
         R:=ZFVOrder(isog);
@@ -97,6 +146,7 @@ intrinsic ObstructionGroup(isog::IsogenyClassFq) -> ModTupFld,BoolElt
         B:=intersection_with_real_subalgebra(R,Ep,mp);
         OE:=MaximalOrder(E);
         OEp:=MaximalOrder(Ep);
+        indB:=Integers()!Index(OEp,B); // B is maximal at the primes which do not divide this index
 
         V:=VectorSpace(GF(2),t);
         // the vector ((-1)^g_i)_i with g_i=[E_i^+:Q]=deg(h_i)/2, which lies in X by the product formula
@@ -123,8 +173,32 @@ intrinsic ObstructionGroup(isog::IsogenyClassFq) -> ModTupFld,BoolElt
             if #ram_v eq 0 then
                 continue l;
             end if;
-            if l eq 2 then // the computation below is for odd primes only
-                exact:=false;
+            if l eq 2 then
+                // The computation below is for odd primes only: at 2 the norm character on the local
+                // units is not given by the residues. If B is maximal at 2 no formula is needed, since
+                // the unit group splits as the product of the O_v^* over the places v|2 of E^+ and at a
+                // ramified place the unit norm character is onto, because the norm subgroup of (E_v^+)^*
+                // has index 2 and contains a uniformiser, which is the norm of a uniformiser of E_nu: so
+                // the image is spanned by the vectors with a single 1, in the component of each ramified
+                // place, whatever the residue degrees are. Otherwise we compute the symbols themselves,
+                // on the units of a finite quotient of B.
+                if IsOdd(indB) then
+                    for data in ram_v do
+                        i:=data[3];
+                        Append(~gens,V![ j eq i select 1 else 0 : j in [1..t] ]);
+                    end for;
+                else
+                    F:=PrimitiveElement(E);
+                    gammap:=preimage_in_real_subalgebra(Ep,mp,(F-ComplexConjugate(F))^2);
+                    try
+                        gens cat:=[ V!col : col in dyadic_sign_vectors(B,Ep,gammap,t) ];
+                    catch err
+                        // Magma's HilbertSymbol at a dyadic place is the only step of the computation
+                        // which can fail; the group returned is then only a subgroup of X
+                        vprintf ObstructionGroup : "ObstructionGroup : the symbols at 2 failed: %o\n",err`Object;
+                        exact:=false;
+                    end try;
+                end if;
                 continue l;
             end if;
             for m in PrimesAboveRationalPrime(B,l) do
@@ -142,8 +216,8 @@ intrinsic ObstructionGroup(isog::IsogenyClassFq) -> ModTupFld,BoolElt
         end for;
 
         X:=sub< V | gens >;
-        // the part which is not computed at 2 can only make X bigger, so there is nothing missing when
-        // the group found is already everything
+        // a part which is not computed can only make X bigger, so nothing is missing when the group
+        // found is already everything
         if Dimension(X) eq t then
             exact:=true;
         end if;
@@ -169,13 +243,18 @@ end intrinsic;
     //   here as well, but the resultant of the two factors is 64, which is not divisible by 3; so the
     //   diagonal is excluded by Proposition 3.8(d), in agreement with the local computation;
     // x^6-x^5+15*x^3-25*x+125 : irreducible with g=3 odd, so X is everything by Corollary 3.9(1);
-    // x^4+x^3+4*x^2+2*x+4 = (x^2+2)*(x^2+x+2) over F_2 : the discriminants are -8 and -7, whose product is
-    //   not a square, so X is everything; the prime 2 ramifies but there is nothing left to compute;
-    // x^4+2*x^3+4*x^2+4*x+4 = (x^2+2)*(x^2+2*x+2) over F_2 : here 2 is the only ramified prime and the
-    //   group found, the diagonal, is only known to be contained in X.
+    // x^4+x^3+4*x^2+2*x+4 = (x^2+2)*(x^2+x+2) over F_2 : the discriminants are -8 and -7, whose product
+    //   is not a square, so X is everything already by Proposition 3.8(c);
+    // x^4+2*x^3+4*x^2+4*x+4 = (x^2+2)*(x^2+2*x+2) over F_2 : here 2 is the only ramified prime and B is
+    //   not maximal at it, so the symbols at 2 are computed one by one; they give X everything;
+    // x^6+6*x^5-66*x^3+726*x+1331 = (x^2+6*x+11)*(x^4-11*x^2+121) over F_11 : again 2 ramifies and B is
+    //   not maximal at it, and this time the symbols give a proper subgroup. The vector ((-1)^g_i)_i is
+    //   (-1,1), because g_1=1 is odd and g_2=2 is even, and X is the group it generates: as in Remark
+    //   3.10 of the delta-note, the pair can be changed freely at the first factor and not at the second.
     data:=[ <x^4+3*x^3+6*x^2+9*x+9,1,true>, <x^4-3*x^2+9,1,true>, <x^4+9*x^2+81,1,true>,
             <x^4+4*x^2+16,2,true>, <x^6-x^5+15*x^3-25*x+125,1,true>,
-            <x^4+x^3+4*x^2+2*x+4,2,true>, <x^4+2*x^3+4*x^2+4*x+4,1,false> ];
+            <x^4+x^3+4*x^2+2*x+4,2,true>, <x^4+2*x^3+4*x^2+4*x+4,2,true>,
+            <x^6+6*x^5-66*x^3+726*x+1331,1,true> ];
     for d in data do
         isog:=IsogenyClass(d[1]);
         X,exact:=ObstructionGroup(isog);
