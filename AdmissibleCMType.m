@@ -32,9 +32,19 @@
 // A pair (delta,PHI) is admissible when the duality given by delta and the positivity test given by the
 // CM-type PHI come from the same polarization. Admissibility is decided by finitely many local signs
 // c_v(delta) in {1,-1}, one for each place v of E^+ above p which is not split in E, modulo a global group X.
-// This file computes the sign at an inert place, and at a ramified place when p is odd and e_nu=2. The
-// places of slope different from 1/2 lie above split places, where every symbol is trivial, so no sign is
-// needed on the etale and multiplicative parts.
+// This file computes the sign at an inert place, and at a ramified place when p is odd, with no condition
+// on the ramification index. The places of slope different from 1/2 lie above split places, where every
+// symbol is trivial, so no sign is needed on the etale and multiplicative parts.
+//
+// THE VERDICT. By Propositions 3.14 and 3.15 of the delta-note, the pair (delta,PHI) is admissible if and
+// only if the vector ob(delta,PHI), whose i-th coordinate is the product of the local signs over the
+// non-split places of the i-th component of E, lies in the obstruction group X of ObstructionGroup.m. In
+// particular, if X is everything, then every pair is admissible and no sign has to be computed. This is
+// what IsAdmissibleCMType tests. The signs of all the CM-types are obtained from those of a single one by
+// Proposition 4.7, which says that exchanging one embedding of PHI inducing nu with its conjugate changes
+// the sign at nu and leaves the signs at the other places unchanged: this gives both an admissible CM-type
+// without any search, in AdmissibleCMType, and all of them with one sign computation, in
+// AllAdmissibleCMTypes.
 //
 // THE FORMULA AT AN INERT PLACE. With the numbering of the components of A_nu and of the slots of nu fixed
 // as below,
@@ -72,15 +82,19 @@
 // answer nor the CM-type obtained by flipping a conjugate pair at each place with sign -1. So any fixed
 // choice of u is correct, and we take u=0.
 //
-// THE FORMULA AT A RAMIFIED PLACE (delta-note Prop. 4.9; implemented for p odd and e_nu=2, which is
-// Cor. 4.10). Let nu be fixed by the CM-involution and ramified over the place v of E^+ below it, let
-// q_nu=p^f_nu, and fix a square root Pi of -p. Then, up to a common factor (r,E/E^+)_v with one r in Zp^*,
+// THE FORMULA AT A RAMIFIED PLACE (delta-note Prop. 4.9, for p odd and any e_nu, wild ramification
+// p | e_nu included; Cor. 4.10 is the case e_nu=2). Let nu be fixed by the CM-involution and ramified
+// over the place v of E^+ below it, let q_nu=p^f_nu, and fix roots Pi_m of -p with Pi_m^m=-p and
+// Pi_(k*m)^k=Pi_m, and a lift s of the Frobenius of Qp^ur fixing them; write sqrt(-p)=Pi_2. Then, up to
+// a common factor (r,E/E^+)_v with one r in Zp^*,
 //      c_v(delta) = (-1)^(f_nu*e_nu/2) * red(delta_1)^((q_nu-1)/2) * red(A_nu/Pi^f_nu)^q_nu
 //                                      * prod_(psi in PHI cap Sigma_nu) rho_psi^(-q_nu),
 // where red(x) is the residue of a unit x and
 //      A_nu     = ( alpha*sigma(alpha)*...*sigma^(f_nu-1)(alpha) )_0,
 //      delta_1  = (delta)_0 / (varpi_nu*bar(varpi_nu))^(d_0/2),     d_0 = val_nu( (delta)_0 ),
 //      rho_psi  = red( phi_nu(varpi_nu) / s^j(psi(varpi_nu)) )      for psi in the slot j of nu.
+// The residue rho_psi does not depend on the uniformizer varpi_nu, and it is a root of unity whose order
+// divides the prime-to-p part of e_nu; for e_nu=2 it is a sign, which is what gives Cor. 4.10.
 // Here ( )_0 is the component 0 of A at nu, varpi_nu is a uniformizer of E_nu, phi_nu is an embedding
 // inducing nu which lies in the slot 0, and s is a lift of the Frobenius of Qp^ur fixing Pi.
 //
@@ -88,10 +102,14 @@
 // alpha_g=p/tau^-1(bar(alpha)) and to the conjugate CM-type.
 // 1) The ambient field. We start from the ring of the p-adic roots fixed by pAdicEmbeddingsData, so that
 //    places and slots are the ones of the package, adjoin the unramified extension containing the roots of
-//    the defining polynomial of L, and adjoin Pi. The square root Pi is chosen ONCE for the whole isogeny
-//    class: replacing Pi by -Pi multiplies c_v by (-1)^f_nu at every ramified place at the same time, which
-//    is exactly the common factor (r,E/E^+)_v that Prop. 4.9 leaves undetermined. This is why all the
-//    ramified places are computed together and cached in one attribute.
+//    the defining polynomial of L, and adjoin one root Pi_M of -p, where M is the least common multiple of
+//    the e_nu of the ramified places. All the roots the formula needs are then powers of it, Pi_m=Pi_M^(M/m),
+//    so the compatibility Pi_(k*m)^k=Pi_m holds by construction; every e_nu is even, hence so is M, and
+//    sqrt(-p)=Pi_M^(M/2). The root Pi_M is chosen ONCE for the whole isogeny class: another choice changes
+//    it by a root of unity and multiplies the signs by the symbols of one rational scalar, which is exactly
+//    the common factor (r,E/E^+)_v that Prop. 4.9 leaves undetermined (for e_nu=2, replacing Pi_2 by -Pi_2
+//    multiplies c_v by (-1)^f_nu at every ramified place at once). This is why all the ramified places are
+//    computed together and cached in one attribute.
 // 2) The components of A. Writing x in A as a polynomial in pi_A with coefficients in L (the isomorphism
 //    mAW of DieudonneAlgebraCommEndAlg), the component i of x at nu is
 //         ev_i(x) = sum_k lambda_i(c_k)*r^k,     r = phi_nu(F),  lambda_i = sigma^i(lambda),
@@ -102,17 +120,24 @@
 //    Lemma 3 of the omega_0 note, and so may the anchor phi_nu among the two embeddings of the slot 0:
 //    replacing phi_nu by its conjugate multiplies both red(A_nu/Pi^f_nu) and the product of the rho_psi
 //    by (-1)^f_nu.
-// 3) The residues. s acts on the residues as x:->x^(1/p), so red(s^j(y))=red(y)^(p^-j) for a unit y. With
-//    x_psi:=psi(varpi_nu)/Pi, which is a unit because e_nu=2, this gives
+// 3) The residues. s acts on the residues as x:->x^(1/p), so red(s^j(y))=red(y)^(p^-j) for a unit y. The
+//    value psi(varpi_nu) is not a unit, so it is split as psi(varpi_nu)=Pi_(e_nu)*x_psi with x_psi a unit:
+//    both factors have valuation 1/e_nu. Since s fixes Pi_(e_nu) (in the wild case only up to an element of
+//    residue 1, which is all that is used), s^j(psi(varpi_nu))=Pi_(e_nu)*s^j(x_psi) and
 //         rho_psi = red(x_(phi_nu))*red(x_psi)^(-p^-j),
-//    and no lift s has to be constructed. For e_nu=2 every rho_psi is 1 or -1 (Cor. 4.10), and the whole
-//    product is a sign, which is asserted: it is a strong check on the computation.
+//    so no lift s has to be constructed. Each rho_psi is a root of unity of order dividing the prime-to-p
+//    part of e_nu, and the whole product is a sign, which is asserted: a strong check on the computation.
 
 declare verbose AdmissibleCMType,2;
 
 // The data of the signs at the ramified places: <kk,base,rho>, see ramified_sign_data below. It is stored
 // for the whole isogeny class because the square root of -p must be the same at every ramified place.
 declare attributes IsogenyClassFq : RamifiedSignData;
+
+// The involution induced by the complex conjugation on the indices of HomsToC, and the output of
+// AdmissibleCMType, both populated on demand.
+declare attributes IsogenyClassFq : ConjugateHomsToC,
+                                    AdmissibleCMType;
 
 /////////////////////////////////////////////////////
 // Local functions
@@ -127,6 +152,96 @@ is_inert:=function(isog,nu)
     end if;
     OE:=MaximalOrder(DeligneAlgebra(isog));
     return exists{ z : z in ZBasis(OE) | not ComplexConjugate(z)-z in nu };
+end function;
+
+conjugate_homs:=function(isog)
+// Returns the sequence bar such that HomsToC(E)[bar[k]] is the complex conjugate of HomsToC(E)[k]. The
+// embeddings are compared through their values at the Frobenius, as in IndexOfHomToC.
+    if not assigned isog`ConjugateHomsToC then
+        E:=Algebra(ZFVOrder(isog));
+        F:=PrimitiveElement(E);
+        homs:=HomsToC(E);
+        eps:=10^(-Precision(Codomain(homs[1])) div 2);
+        bar:=[ rep{ k2 : k2 in [1..#homs] | Abs(ComplexConjugate(homs[k](F))-homs[k2](F)) lt eps } :
+               k in [1..#homs] ];
+        assert forall{ k : k in [1..#homs] | bar[bar[k]] eq k and bar[k] ne k }; // h is squarefree, so E is CM
+        isog`ConjugateHomsToC:=bar;
+    end if;
+    return isog`ConjugateHomsToC;
+end function;
+
+non_split_places:=function(isog)
+// Returns the places of E above p which are not split over E^+, that is, those fixed by the CM-involution:
+// they are the only ones carrying a local sign.
+    return [ nu : nu in pAdicEmbeddingsData(isog) | IsConjugateStable(nu) ];
+end function;
+
+local_signs:=function(isog,PHI)
+// Returns the sequence of the local signs of the pair (delta,PHI) at the places of non_split_places.
+    signs:=[];
+    for nu in non_split_places(isog) do
+        if is_inert(isog,nu) then
+            Append(~signs,LocalSignAtInertPlace(isog,PHI,nu));
+        else
+            Append(~signs,LocalSignAtRamifiedPlace(isog,PHI,nu));
+        end if;
+    end for;
+    return signs;
+end function;
+
+obstruction_vector:=function(isog,signs)
+// Given the local signs of a pair (delta,PHI), as returned by local_signs, returns the obstruction
+// ob(delta,PHI) of the delta-note (3.3) as a vector of F_2^t, written additively: its i-th coordinate is
+// the product of the signs at the non-split places lying in the i-th component of E.
+    ids:=OrthogonalIdempotents(Algebra(ZFVOrder(isog)));
+    t:=#ids;
+    nus:=non_split_places(isog);
+    assert #signs eq #nus;
+    v:=[ 0 : i in [1..t] ];
+    for j in [1..#nus] do
+        if signs[j] eq -1 then
+            // the component of the place nus[j] is the only one whose idempotent is not in it
+            v[rep{ i : i in [1..t] | not ids[i] in nus[j] }] +:= 1;
+        end if;
+    end for;
+    return VectorSpace(GF(2),t)!v;
+end function;
+
+shimura_taniyama_type:=function(isog)
+// Returns a CM-type satisfying the Shimura-Taniyama condition, built one conjugate pair of embeddings at a
+// time: at a place nu fixed by the CM-involution the two embeddings of a pair induce nu, so the condition
+// holds for any choice, while at the other places the pairs are distributed between nu and its conjugate
+// so as to give the number s(nu)*n_nu prescribed by the slope.
+    E:=Algebra(ZFVOrder(isog));
+    homs:=HomsToC(E);
+    n:=#homs;
+    bar:=conjugate_homs(isog);
+    nus,place:=pAdicEmbeddingsData(isog);
+    need:=[ Integers() | ];
+    for i in [1..#nus] do
+        s:=Slope(nus[i])*#[ k : k in [1..n] | place[k] eq i ];
+        assert IsCoercible(Integers(),s);
+        Append(~need,Integers()!s);
+    end for;
+    cnt:=[ 0 : i in [1..#nus] ];
+    ks:=[];
+    for k in [1..n] do
+        if k gt bar[k] then
+            continue k; // one embedding per conjugate pair
+        end if;
+        i:=place[k];
+        if i eq place[bar[k]] or cnt[i] lt need[i] then
+            Append(~ks,k);
+            cnt[i]+:=1;
+        else
+            Append(~ks,bar[k]);
+            cnt[place[bar[k]]]+:=1;
+        end if;
+    end for;
+    assert cnt eq need;
+    PHI:=CMType([ homs[k] : k in ks ]);
+    assert IsShimuraTaniyama(isog,PHI);
+    return PHI;
 end function;
 
 alpha_delta_at_place:=function(isog,nu,m)
@@ -148,11 +263,11 @@ end function;
 ramified_sign_data:=function(isog,prec)
 // Computes, with the p-adic embeddings taken at precision prec, the data of the local signs at every place
 // nu of E above p which is fixed by the CM-involution and ramified over E^+. All such places are treated
-// together, because the square root Pi of -p has to be the same for all of them (see the top of the file).
+// together, because the roots Pi_m of -p have to be compatible choices for all of them (top of the file).
 // Returns
 //      ok   : false if prec was too small for some residue; the other values are then meaningless,
 //      kk   : the residue field in which the signs are computed,
-//      base : base[i] is the product (-1)^(f_nu*e_nu/2)*red(delta_1)^((q_nu-1)/2)*red(A_nu/Pi^f_nu)^q_nu
+//      base : base[i] is the product (-1)^(f_nu*e_nu/2)*red(delta_1)^((q_nu-1)/2)*red(A_nu/sqrt(-p)^f_nu)^q_nu
 //             of the factors of c_v at the place nus[i] which do not involve the CM-type; it is 0 if
 //             nus[i] is not a ramified place,
 //      rho  : rho[i][k] is the residue rho_psi of the embedding psi=HomsToC(E)[k] if psi induces nus[i]
@@ -169,20 +284,35 @@ ramified_sign_data:=function(isog,prec)
     nus,place,slot:=pAdicEmbeddingsData(isog);
 
     // The ambient field Om: the field of the p-adic roots, extended so that it contains the roots of the
-    // defining polynomial of L and a square root Pi of -p.
+    // defining polynomial of L and the roots Pi_m of -p of Prop. 4.9. The formula needs one root Pi_m of
+    // -p for every ramification index m=e_nu of a ramified place, compatibly (Pi_(k*m)^k=Pi_m), together
+    // with sqrt(-p)=Pi_2. One root Pi_M of -p with M the least common multiple of the e_nu gives all of
+    // them at once, by Pi_m:=Pi_M^(M/m): the compatibility is then automatic. Every e_nu at a ramified
+    // place is even, because E_nu/E_v^+ is ramified quadratic, so M is even and sqrt(-p)=Pi_M^(M/2).
     Fvals:=pAdicEmbeddingValues(isog,F,prec);
     K0:=Parent(Fvals[1]);
     d_unr:=a div GCD(a,AbsoluteInertiaDegree(K0));
     K1:=d_unr gt 1 select UnramifiedExtension(K0,d_unr) else K0;
-    is_sq,Pi:=IsSquare(K1!(-p));
-    if is_sq then
+    ram_nus:=[ nu : nu in nus | IsConjugateStable(nu) and not is_inert(isog,nu) ];
+    assert forall{ nu : nu in ram_nus | IsEven(RamificationIndex(nu)) };
+    M:=#ram_nus eq 0 select 2 else LCM([ RamificationIndex(nu) : nu in ram_nus ]);
+    // A root Pi_M of y^M+p: in K1 if there is one, and otherwise in the extension of K1 defined by an
+    // irreducible factor. That factor need be neither Eisenstein nor inertial (it is not, for instance,
+    // for y^6+3 over the field of the roots of x^6-9*x^3+27), so ext< | > cannot be used; LocalField
+    // accepts any irreducible polynomial and RamifiedRepresentation turns the result into a p-adic field.
+    PK1<y>:=PolynomialRing(K1);
+    rts:=Roots(y^M+p);
+    if #rts gt 0 then
         Om:=K1;
+        PiM:=rts[1][1];
     else
-        Om:=ext< K1 | Polynomial([K1 | p,0,1]) >; // y^2+p=0, that is y=sqrt(-p); Eisenstein, hence ramified
-        Pi:=Om.1;
+        LA:=LocalField(K1,Factorisation(y^M+p)[1][1]);
+        Om,mLA:=RamifiedRepresentation(LA);
+        PiM:=mLA(LA.1);
     end if;
-    Pi:=Om!Pi;
-    assert IsWeaklyZero(Pi^2+p); // Pi^2=-p, to the available precision
+    PiM:=Om!PiM;
+    assert IsWeaklyZero(PiM^M+p); // Pi_M^M=-p, to the available precision
+    Pi:=PiM^(M div 2); // sqrt(-p)=Pi_2
     OOm:=RingOfIntegers(Om);
     kk,red_map:=ResidueClassField(OOm);
     N:=Degree(kk); // the residue field is F_(p^N)
@@ -219,7 +349,7 @@ ramified_sign_data:=function(isog,prec)
         e_nu:=RamificationIndex(nu);
         g_nu:=GCD(a,f_nu);
         q_nu:=p^f_nu;
-        assert e_nu eq 2; // Cor. 4.10; the intrinsics below refuse the other places
+        assert IsEven(e_nu); // E_nu/E_v^+ is ramified quadratic
         // the anchor phi_nu: an embedding inducing nu and lying in the slot 0. The two embeddings of the
         // slot 0 are a conjugate pair and give the same sign, so we take the first of them.
         k0:=rep{ k : k in [1..n] | place[k] eq i and slot[k] eq 0 };
@@ -250,8 +380,10 @@ ramified_sign_data:=function(isog,prec)
         d0:=d0_val div w; // d_0 = val_nu((delta)_0)
         assert IsEven(d0); // (delta)_0 lies in the subfield fixed by the involution (Prop. 4.5(b))
         delta_1:=(1/ev(delta_inv,0))/tbar^(d0 div 2);
-        // x_psi = psi(varpi_nu)/Pi is a unit because e_nu=2
-        xs:=[ tvals[k]/Pi : k in [1..n] ];
+        // x_psi = psi(varpi_nu)/Pi_(e_nu) is a unit: both have valuation 1/e_nu. Dividing by Pi_(e_nu) is
+        // what makes the residues usable: s fixes Pi_(e_nu) (its residue, which is all we use), so
+        // s^j(psi(varpi_nu)) = Pi_(e_nu)*s^j(x_psi) and rho_psi = red(x_(phi_nu))*red(x_psi)^(-p^-j).
+        xs:=[ tvals[k]/PiM^(M div e_nu) : k in [1..n] ];
 
         // every residue below must be determined by the available precision, otherwise prec is increased
         if not (is_unit(delta_1) and is_unit(A_nu/Pi^f_nu) and
@@ -265,7 +397,9 @@ ramified_sign_data:=function(isog,prec)
                 // rho_psi=red(x_(phi_nu))*red(x_psi)^(-p^-j) for psi in the slot j, computed in F_(p^N)
                 e_inv:=p^((N-(slot[k] mod N)) mod N);
                 rho[i][k]:=red_map(OOm!xs[k0])*red_map(OOm!xs[k])^(-e_inv);
-                assert rho[i][k] in {kk!1,kk!-1}; // for e_nu=2 every rho_psi is a sign (Cor. 4.10)
+                // rho_psi is a root of unity whose order divides the prime-to-p part of e_nu (Prop. 4.9);
+                // for e_nu=2 it is a sign (Cor. 4.10)
+                assert rho[i][k]^e_nu eq kk!1;
             end if;
         end for;
     end for;
@@ -332,13 +466,12 @@ end intrinsic;
 
 intrinsic LocalSignAtRamifiedPlace(isog::IsogenyClassFq, PHI::AlgEtQCMType, nu::AlgEtQIdl) -> RngIntElt
 {Given a CM-type PHI and a place nu of the commutative endomorphism algebra E above p which is ramified over E^+, that is, fixed by the CM-involution and trivial on the residue field, returns the local sign c_v(delta), which is 1 or -1, of the pair (delta,PHI) at the place v of E^+ below nu, where delta is the element used for the duality. The sign is 1 at every non-split place if and only if the pair is admissible, up to the global obstruction group X. Flipping one conjugate pair of embeddings of PHI inducing nu changes the sign.
-The residue characteristic must be odd and nu must have ramification index 2 over Qp, so that the formula of the delta-note reduces to the one of its Cor. 4.10.
-The slots of the embeddings are the ones of pAdicEmbeddingsData, which fixes an identification of an algebraic closure of Qp with C. The square root of -p which normalizes the signs is chosen once for the whole isogeny class, so only the product of the signs over all the places is meaningful.}
+The residue characteristic must be odd; the ramification index of nu over Qp is arbitrary, wild ramification included (delta-note Prop. 4.9).
+The slots of the embeddings are the ones of pAdicEmbeddingsData, which fixes an identification of an algebraic closure of Qp with C. The roots of -p which normalize the signs are chosen once for the whole isogeny class, so only the product of the signs over all the places is meaningful.}
     p:=CharacteristicFiniteField(isog);
     require IsOdd(p) : "the residue characteristic must be odd: the case p=2 is not implemented";
     require IsConjugateStable(nu) : "nu must be fixed by the CM-involution: at a split place every symbol is trivial";
     require not is_inert(isog,nu) : "nu must be ramified over E^+: at an inert place use LocalSignAtInertPlace";
-    require RamificationIndex(nu) eq 2 : "nu must have ramification index 2 over Qp: the case e_nu>2 is not implemented";
     nus,place,_:=pAdicEmbeddingsData(isog);
     i:=Index(nus,nu);
     require i ne 0 : "nu must be a place of the commutative endomorphism algebra above p";
@@ -376,9 +509,82 @@ The slots of the embeddings are the ones of pAdicEmbeddingsData, which fixes an 
     return c eq kk!1 select 1 else -1;
 end intrinsic;
 
+/////////////////////////////////////////////////////
+// Admissible CM-types
+/////////////////////////////////////////////////////
+
+intrinsic IsAdmissibleCMType(isog::IsogenyClassFq, PHI::AlgEtQCMType) -> BoolElt,BoolElt
+{Returns whether the pair (delta,PHI) is admissible, where delta is the element used by the package for the duality: that is, whether the duality given by delta and the positivity given by the CM-type PHI come from the same polarization, so that PHI is the CM-type to use to test the positivity of the polarizations. The criterion is the one of Propositions 3.14 and 3.15 of the delta-note: the vector whose i-th coordinate is the product of the local signs at the non-split places of the i-th component of E must lie in the obstruction group X. If X is everything, then every CM-type is admissible and no sign is computed. The second return value says whether the answer is certain: it is false only when the first one is false and X is not known exactly, see ObstructionGroup.}
+    X,exact:=ObstructionGroup(isog);
+    if Dimension(X) eq Degree(X) then
+        return true,true; // every pair is admissible: Corollary 3.9 of the delta-note
+    end if;
+    ans:=obstruction_vector(isog,local_signs(isog,PHI)) in X;
+    // a vector in the group which has been computed is in X, so a positive answer is always certain
+    return ans,ans or exact;
+end intrinsic;
+
+intrinsic AdmissibleCMType(isog::IsogenyClassFq) -> AlgEtQCMType
+{Returns a CM-type PHI such that the pair (delta,PHI) is admissible, where delta is the element used by the package for the duality. It also satisfies the Shimura-Taniyama condition: it is obtained from one such CM-type by replacing, at every non-split place with local sign -1, one embedding by its conjugate, which changes only the sign at that place and preserves the condition (Proposition 4.7 of the delta-note). No search over the CM-types is needed. The output is stored in an attribute populated on demand.}
+    if not assigned isog`AdmissibleCMType then
+        vprint AdmissibleCMType : "AdmissibleCMType : start";
+        PHI:=shimura_taniyama_type(isog);
+        X:=ObstructionGroup(isog);
+        if Dimension(X) ne Degree(X) then // otherwise every pair is admissible and no sign is needed
+            E:=Algebra(ZFVOrder(isog));
+            homs:=HomsToC(E);
+            bar:=conjugate_homs(isog);
+            nus,place:=pAdicEmbeddingsData(isog);
+            ks:=[ IndexOfHomToC(isog,hh) : hh in Homs(PHI) ];
+            signs:=local_signs(isog,PHI);
+            ns:=non_split_places(isog);
+            for j in [1..#ns] do
+                if signs[j] eq -1 then
+                    // replacing one embedding inducing nus[j] by its conjugate changes only the sign at it
+                    i:=Index(nus,ns[j]);
+                    k0:=rep{ k : k in ks | place[k] eq i };
+                    ks:=[ k eq k0 select bar[k] else k : k in ks ];
+                end if;
+            end for;
+            PHI:=CMType([ homs[k] : k in ks ]);
+            assert IsShimuraTaniyama(isog,PHI);
+            assert forall{ c : c in local_signs(isog,PHI) | c eq 1 };
+        end if;
+        vprint AdmissibleCMType : "AdmissibleCMType : end";
+        isog`AdmissibleCMType:=PHI;
+    end if;
+    return isog`AdmissibleCMType;
+end intrinsic;
+
+intrinsic AllAdmissibleCMTypes(isog::IsogenyClassFq) -> SeqEnum[AlgEtQCMType]
+{Returns all the CM-types PHI such that the pair (delta,PHI) is admissible, where delta is the element used by the package for the duality. The local signs are computed for one CM-type only: the signs of any other one follow from Proposition 4.7 of the delta-note, by which the sign at nu is multiplied by (-1)^k, where k is the number of conjugate pairs of embeddings inducing nu on which the two CM-types differ.}
+    PHIs:=AllCMTypes(isog);
+    X:=ObstructionGroup(isog);
+    if Dimension(X) eq Degree(X) then
+        return PHIs; // every pair is admissible
+    end if;
+    vprint AdmissibleCMType : "AllAdmissibleCMTypes : start";
+    nus,place:=pAdicEmbeddingsData(isog);
+    ns:=non_split_places(isog);
+    PHI0:=AdmissibleCMType(isog);
+    ks0:=[ IndexOfHomToC(isog,hh) : hh in Homs(PHI0) ];
+    signs0:=local_signs(isog,PHI0);
+    output:=[];
+    for PHI in PHIs do
+        ks:=[ IndexOfHomToC(isog,hh) : hh in Homs(PHI) ];
+        signs:=[ IsEven(#[ k : k in ks | place[k] eq Index(nus,ns[j]) and not k in ks0 ]) select signs0[j]
+                 else -signs0[j] : j in [1..#ns] ];
+        if obstruction_vector(isog,signs) in X then
+            Append(~output,PHI);
+        end if;
+    end for;
+    vprintf AdmissibleCMType : "AllAdmissibleCMTypes : end, %o of the %o CM-types are admissible\n",#output,#PHIs;
+    return output;
+end intrinsic;
+
 /* TESTS
 
-    printf "### Testing LocalSignAtInertPlace and LocalSignAtRamifiedPlace:";
+    printf "### Testing LocalSignAtInertPlace, LocalSignAtRamifiedPlace, IsAdmissibleCMType, AdmissibleCMType and AllAdmissibleCMTypes:";
     //AttachSpec("depends.spec"); AttachSpec("spec");
     SetAssertions(2);
     PP<x>:=PolynomialRing(Integers());
@@ -433,6 +639,27 @@ end intrinsic;
             assert sign(PHI_flip,nu) eq -sign(PHI,nu);
             assert forall{ nu2 : nu2 in ram cat inert | nu2 eq nu or sign(PHI_flip,nu2) eq sign(PHI,nu2) };
         end for;
+        printf ".";
+    end for;
+    // The admissible CM-types. For each Weil polynomial, the set of the CM-types which are admissible,
+    // which is the set of those for which the obstruction lies in X. The first three classes are the ones
+    // above, where X is trivial or the diagonal, so that admissibility is the condition that the product
+    // of the signs is 1; in the fourth one X is everything, so that every CM-type is admissible, which is
+    // also the case for the last one, irreducible with g=3 odd (Corollary 3.9(1) of the delta-note).
+    data:=[ <x^4+3*x^2+9,[2,3]>, <x^4+3*x^3+6*x^2+9*x+9,[2,3]>, <x^4+9*x^2+81,[1,4]>,
+            <x^4+3*x^3+18*x^2+27*x+81,[1,2,3,4]>, <x^6-x^5+15*x^3-25*x+125,[1..8]> ];
+    for d in data do
+        isog:=IsogenyClass(d[1]);
+        PHIs:=AllCMTypes(isog);
+        adm:=AllAdmissibleCMTypes(isog);
+        assert [ i : i in [1..#PHIs] | exists{ PH : PH in adm | PH eq PHIs[i] } ] eq d[2];
+        // the predicate, which computes the signs of each CM-type, must agree with the list, which
+        // computes them for one CM-type only and uses the flip rule for the others
+        assert [ i : i in [1..#PHIs] | IsAdmissibleCMType(isog,PHIs[i]) ] eq d[2];
+        // the CM-type returned by AdmissibleCMType is admissible and satisfies the Shimura-Taniyama condition
+        PHI:=AdmissibleCMType(isog);
+        assert IsAdmissibleCMType(isog,PHI) and IsShimuraTaniyama(isog,PHI);
+        assert exists{ PH : PH in adm | PH eq PHI };
         printf ".";
     end for;
     SetAssertions(1);
