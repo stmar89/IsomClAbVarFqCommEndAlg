@@ -79,7 +79,8 @@ intrinsic TransversalQuotientUnitGroups(T::AlgEtQOrd,S::AlgEtQOrd)->SeqEnum[AlgE
 end intrinsic;
 
 intrinsic PrincipalPolarizationsUpToIsomorphism(AV::AbelianVarietyFq,PHI::AlgEtQCMType)->SeqEnum[AlgEtQElts]
-{Given an abelian variety AV over a finite field Fq with commutative endomorphism algebra E and a CM-type PHI of E, it returns a sequence of totally imaginary elements of E representing the isomorphism classes of PHI-principal polarizations of AV, that is, we required them to be PHI-positive.}
+{Given an abelian variety AV over a finite field Fq with commutative endomorphism algebra E and a CM-type PHI of E, it returns a sequence of totally imaginary elements of E representing the isomorphism classes of PHI-principal polarizations of AV, that is, we required them to be PHI-positive. The output is the set of the principal polarizations of AV only when PHI is admissible for the element delta used by the package for the duality: use the version with AV only, which takes care of this, unless the CM-type is prescribed.}
+    vprintf Pols,1: "is the CM-type admissible?\t\t%o\n",IsAdmissibleCMType(IsogenyClass(AV),PHI);
     p:=CharacteristicFiniteField(AV);
     I,M:=GeneralizedDeligneModule(AV);
     Iv,Mv:=DualAbelianVarietyCommEndAlg(AV);
@@ -135,6 +136,12 @@ intrinsic PrincipalPolarizationsUpToIsomorphism(AV::AbelianVarietyFq,PHI::AlgEtQ
     end for;
 
     return output;
+end intrinsic;
+
+intrinsic PrincipalPolarizationsUpToIsomorphism(AV::AbelianVarietyFq)->SeqEnum[AlgEtQElts]
+{Given an abelian variety AV over a finite field Fq with commutative endomorphism algebra E, it returns a sequence of totally imaginary elements of E representing the isomorphism classes of principal polarizations of AV. The CM-type used for the positivity is the one returned by AdmissibleCMType: it is admissible for the element delta used by the package for the duality, which is what makes the output the set of the principal polarizations. Any other admissible CM-type gives the same number of them.}
+    PHI:=AdmissibleCMType(IsogenyClass(AV));
+    return PrincipalPolarizationsUpToIsomorphism(AV,PHI);
 end intrinsic;
 
 // TESTs see /tests/test_Pols.m
