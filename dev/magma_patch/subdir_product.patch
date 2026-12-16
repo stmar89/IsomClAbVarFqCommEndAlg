@@ -1,0 +1,13 @@
+--- package/Ring/GaloisGrp/Galois.m	(Magma 2.30-1)
++++ package/Ring/GaloisGrp/Galois.m	(patched)
+@@ -3822,9 +3822,9 @@
+        ord_2 := Order(Image(phi_s2));
+        my_msg := func< G | [phi_inv(u`subgroup) : u in _MaxSub_(phi(G))] >;
+ 
+       function Sieve(X)
+-          return (Order(phi_s1(X)) eq ord_1) and (Order(phi_s2(X)) ne ord_2);
++          return (Order(phi_s1(X)) eq ord_1) and (Order(phi_s2(X)) eq ord_2);
+       end function;
+ 
+       G, R, Sall := GenericStauduhar(G, Sall, Sall`max_comp,
+            	  	          my_msg, Sieve: ShortOK := ShortOK, Subfields := false);
