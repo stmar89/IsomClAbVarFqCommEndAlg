@@ -29,8 +29,10 @@
 /////////////////////////////////////////////////////
 // Let E=Q[F] be the commutative endomorphism algebra of the isogeny class, with Weil polynomial h (squarefree), over
 // Fq with q=p^a. We fix once and for all an identification of an algebraic closure of Qp with (an algebraic closure
-// of Q inside) C. It is given by Magma's GaloisGroupConjugation, which matches the p-adic and the complex roots of h
-// through an isomorphism of their splitting fields over Q.
+// of Q inside) C. It is given by a matching of the p-adic and the complex roots of h which is induced by an
+// isomorphism of their splitting fields over Q: by Magma's GaloisGroupConjugation, and by the local function
+// consistent_matching when h is reducible and the installed Magma computes a wrong Galois group for a reducible
+// polynomial (see the FIXME there).
 // Through this identification, each complex embedding phi of E induces:
 // - a place nu of E above p;
 // - a slot j in Z/f_nu, where f_nu is the inertia degree of nu: fixing one embedding phi_nu inducing nu, the slot of
@@ -63,12 +65,119 @@ embedding_value:=function(E,z,r)
     return FieldOfFractions(Parent(r))!Evaluate(PolynomialRing(Integers())!(D*g),r) / D;
 end function;
 
+// FIXME (December 2026, Magma 2.30-1). The matching of the p-adic and the complex roots of h should be nothing
+// but GaloisGroupConjugation(S,T), which is documented to return "a permutation of the roots of S that induces
+// an isomorphism of the splitting fields". For a reducible h it can instead return, with no warning, a
+// permutation which does not: the cause is that GaloisGroup itself returns a wrong group. For example, for the
+// squarefree polynomial h=(x^2-2)*(x^2-8), whose splitting field Q(sqrt(2)) has degree 2, so that the Galois
+// group acting on the four roots of h has order 2, Magma returns a group of order 4 both for Prime:=3 and for
+// Type:="Complex", while for Prime:=5 it returns the correct group; the permutation returned for the pair
+// (Prime:=3, Type:="Complex") is the identity, which matches sqrt(2) with sqrt(2) but 2*sqrt(2) with -2*sqrt(2),
+// and GaloisGroupConjugation of the two p-adic runs fails with an assertion inside the Magma package. The same
+// happens with h=(x^2+3)*(x^2+3*x+3), the Weil polynomial of an isogeny class of abelian surfaces over F_3, and
+// there the wrong matching produces wrong local signs. See dev/magma_patch for the example reported to the
+// Magma group, and for the cause and a one line patch.
+// Until this is fixed, the matching is computed by consistent_matching below whenever h is reducible and the
+// installed Magma has the bug, which is tested by galois_group_is_fixed: so nothing has to be changed here
+// when a corrected version of Magma is installed. For an irreducible h, where the bug does not occur,
+// GaloisGroupConjugation is always used: consistent_matching needs the splitting field of h, which is small
+// when the factors of h are small but can have degree 2^g*g!.
+// TO RESTORE THE ORIGINAL CODE when every supported version of Magma has the bug fixed: delete tower_value,
+// consistent_matching and galois_group_is_fixed, and in pAdicEmbeddingsData keep only the first branch of the
+// matching, that is, replace
+//      if IsIrreducible(h) or galois_group_is_fixed() then ... else ... end if;
+// by the two lines
+//      c:=GaloisGroupConjugation(S,T);
+//      m:=[ i^(c^-1) : i in [1..n] ];
+
+galois_group_is_fixed:=function()
+// Whether the installed Magma computes the Galois group of a reducible polynomial correctly: see the FIXME
+// above. The splitting field of the test polynomial (x^2-2)*(x^2-8) is Q(sqrt(2)), so its Galois group, acting
+// on the four roots, has order 2; the two runs are the two which are affected, the complex one and a p-adic
+// one at a prime dividing the discriminant. The test takes about a tenth of a second.
+    x:=PolynomialRing(Integers()).1;
+    f:=(x^2-2)*(x^2-8);
+    return #GaloisGroup(f : Type:="Complex") eq 2 and #GaloisGroup(f : Prime:=3) eq 2;
+end function;
+
+tower_value:=function(x,imgs,R)
+// The image of x, an element of a tower of number fields over Q, in the ring R, where imgs contains the images
+// of the generators of the tower, the one of the top field first; so #imgs is the height of the tower and the
+// element at the bottom of the recursion is a rational number.
+    if #imgs eq 0 then
+        return R!(Rationals()!x);
+    end if;
+    cs:=Eltseq(x); // the coordinates of x over the field below
+    v:=R!0;
+    for i:=#cs to 1 by -1 do // Horner
+        v:=v*imgs[1]+$$(cs[i],imgs[[2..#imgs]],R);
+    end for;
+    return v;
+end function;
+
+consistent_matching:=function(h,rc,rp)
+// Given the complex roots rc and the p-adic roots rp of the squarefree polynomial h, both in any order, it
+// returns a sequence m such that the matching rc[i] :-> rp[m[i]] is induced by an isomorphism of the splitting
+// fields of h over Q, together with true. It returns false if the precision of the roots is not enough to
+// decide: the caller should then increase it and call again.
+// The roots are matched one at a time. K is the number field generated by the roots which have been matched so
+// far, as a tower of number fields over Q, given together with the images imgs_C and imgs_P of the generators
+// of the tower in C and in the field of fractions Om of the ring of the p-adic roots; that is, K is given with
+// an isomorphism onto a subfield of C and one onto a subfield of Om, which agree on the matched roots. The next
+// complex root rc[i] is a root of exactly one irreducible factor g of h over K, read in C through imgs_C; its
+// image under the isomorphism is then a root of g read in Om through imgs_P. Any of those roots can be taken,
+// since every choice extends the isomorphism to K adjoined rc[i], and the extended isomorphism is used for the
+// roots which are matched later. At the end K contains all the roots of h, so it is a splitting field of h.
+    n:=Degree(h);
+    CC:=Parent(rc[1]);
+    Om:=FieldOfFractions(Parent(rp[1]));
+    K:=Rationals();
+    imgs_C:=[CC|];
+    imgs_P:=[Om|];
+    m:=[ 0 : i in [1..n] ];
+    facs:=[];
+    new_K:=true; // whether h has to be factored again over K
+    for i in [1..n] do
+        if new_K then
+            facs:=[ ff[1] : ff in Factorization(PolynomialRing(K)!h) ];
+            new_K:=false;
+        end if;
+        // the factor of h over K which has rc[i] as a root, read in C
+        vals:=[ Abs(Evaluate(Polynomial([ CC | tower_value(cf,imgs_C,CC) : cf in Coefficients(ff) ]),rc[i]))
+                                                                                            : ff in facs ];
+        min,ig:=Min(vals);
+        // rc[i] must be clearly a root of one factor only
+        if not forall{ v : v in Remove(vals,ig) | v gt 10^6*min } then
+            return m,false;
+        end if;
+        g:=facs[ig];
+        // the roots of the same factor, read in Om, among the p-adic roots which are still free
+        gP:=Polynomial([ Om | tower_value(cf,imgs_P,Om) : cf in Coefficients(g) ]);
+        cands:=[ j : j in [1..n] | not j in m and IsWeaklyZero(Evaluate(gP,Om!rp[j])) ];
+        // the roots of h which have already been matched are roots of linear factors of h over K, hence not of
+        // g if g is not linear: so the free roots of g are exactly Degree(g) many, unless the precision of the
+        // p-adic roots is too low to tell the roots of g from the others
+        if #cands ne Degree(g) then
+            return m,false;
+        end if;
+        m[i]:=cands[1];
+        if Degree(g) gt 1 then
+            // the isomorphism is extended to K adjoined the two matched roots
+            K:=NumberField(g);
+            imgs_C:=[CC| rc[i] ] cat imgs_C;
+            imgs_P:=[Om| rp[cands[1]] ] cat imgs_P;
+            new_K:=true;
+        end if;
+    end for;
+    return m,true;
+end function;
+
 /////////////////////////////////////////////////////
 // pAdicEmbeddingsData
 /////////////////////////////////////////////////////
 
 intrinsic pAdicEmbeddingsData(isog::IsogenyClassFq) -> SeqEnum[AlgEtQIdl], SeqEnum[RngIntElt], SeqEnum[RngIntElt]
-{Let E be the commutative endomorphism algebra of the isogeny class and homs:=HomsToC(E) its complex embeddings. Using an identification of an algebraic closure of Qp with C given by GaloisGroupConjugation, it returns:
+{Let E be the commutative endomorphism algebra of the isogeny class and homs:=HomsToC(E) its complex embeddings. Using an identification of an algebraic closure of Qp with C given by a matching of the p-adic and the complex roots of the Weil polynomial induced by an isomorphism of their splitting fields, it returns:
 - the sequence nus of the places of E above p, in the order pl0 cat pl01 cat pl1 of PlacesOfQFAbove_p;
 - a sequence place such that homs[k] induces the place nus[place[k]];
 - a sequence slot such that homs[k] lies in the slot slot[k] in [0..f-1], where f is the inertia degree of nus[place[k]]. The slot 0 contains the first embedding of homs which induces the place.
@@ -82,19 +191,15 @@ The output is stored in an attribute of the isogeny class: the identification is
         F:=PrimitiveElement(E); // the Frobenius
         assert MinimalPolynomial(F) eq h;
 
-        // 1. Galois data over Qp and over C, and the matching of the roots.
+        // 1. Galois data over Qp and over C.
         // GaloisGroup accepts h also when it is reducible, and returns the Galois data as third output.
-        // GaloisGroupConjugation(S,T) returns a permutation c such that the p-adic root rp[i] corresponds to the complex
-        // root rc[i^c] (the direction was tested on examples with Galois splitting field: the relations rp[j]=g(rp[i]),
-        // with g in Q[x], are respected by i:->i^c and not by i:->i^(c^-1)).
         _,_,S:=GaloisGroup(h : Type:="p-Adic", Prime:=p);
         _,_,T:=GaloisGroup(h : Type:="Complex");
-        c:=GaloisGroupConjugation(S,T);
-        vprint pAdicEmbeddings : "pAdicEmbeddingsData : Galois data and conjugation computed";
+        vprint pAdicEmbeddings : "pAdicEmbeddingsData : Galois data computed";
 
-        // 2. The k-th complex embedding of E corresponds to the complex root closest to homs[k](F),
-        // hence to the p-adic root with index psi[k].
-        // As for the p-adic roots in 3. below, the complex roots stored in T can have a precision which is far too
+        // 2. The k-th complex embedding of E corresponds to the complex root closest to homs[k](F): ind_c[k] is
+        // the index of that root.
+        // As for the p-adic roots in 4. below, the complex roots stored in T can have a precision which is far too
         // low to tell them apart: precision 1 has been observed for x^6-5*x^5+40*x^3-320*x+512 over F_8. So we ask
         // for them with precision prec_C and double prec_C until every embedding is matched with a root which is
         // well separated from the others.
@@ -103,7 +208,7 @@ The output is stored in an attribute of the isogeny class: the identification is
         repeat
             rc:=[ GaloisRoot(i,T : Prec:=prec_C) : i in [1..n] ];
             CC:=Parent(rc[1]);
-            psi:=[];
+            ind_c:=[];
             ok:=true;
             for hh in homs do
                 ds:=[ Abs(CC!hh(F)-r) : r in rc ];
@@ -113,9 +218,9 @@ The output is stored in an attribute of the isogeny class: the identification is
                     ok:=false;
                     break;
                 end if;
-                Append(~psi,ind^(c^-1));
+                Append(~ind_c,ind);
             end for;
-            ok:=ok and #Seqset(psi) eq n;
+            ok:=ok and #Seqset(ind_c) eq n;
             if not ok then
                 // the roots of h are distinct, so enough precision separates them. Above the precision of homs the
                 // comparison cannot improve any more: then it is the precision of the default real field which is
@@ -125,6 +230,38 @@ The output is stored in an attribute of the isogeny class: the identification is
                 vprintf pAdicEmbeddings : "pAdicEmbeddingsData : complex precision increased to %o\n",prec_C;
             end if;
         until ok;
+
+        // 3. The matching of the complex and the p-adic roots: the complex root rc[i] corresponds to the p-adic
+        // root rp[m[i]], so that the k-th complex embedding of E corresponds to the p-adic root with index psi[k].
+        // The second branch is the workaround for the bug of GaloisGroup on reducible input: see the FIXME above
+        // consistent_matching.
+        if IsIrreducible(h) or galois_group_is_fixed() then
+            // GaloisGroupConjugation(S,T) returns a permutation c such that the p-adic root rp[i] corresponds to the
+            // complex root rc[i^c] (the direction was tested on examples with Galois splitting field: the relations
+            // rp[j]=g(rp[i]), with g in Q[x], are respected by i:->i^c and not by i:->i^(c^-1)).
+            c:=GaloisGroupConjugation(S,T);
+            m:=[ i^(c^-1) : i in [1..n] ];
+            vprint pAdicEmbeddings : "pAdicEmbeddingsData : roots matched by GaloisGroupConjugation";
+        else
+            vprint pAdicEmbeddings : "pAdicEmbeddingsData : roots matched by consistent_matching (the installed Magma computes a wrong Galois group for a reducible polynomial)";
+            // the roots are asked for with increasing precision until the matching is determined; the index of a
+            // root does not depend on the precision, so the matching ind_c of 2. stays valid
+            prec_p:=20;
+            repeat
+                rc:=[ GaloisRoot(i,T : Prec:=prec_C) : i in [1..n] ];
+                rp:=[ GaloisRoot(i,S : Prec:=prec_p) : i in [1..n] ];
+                m,ok:=consistent_matching(h,rc,rp);
+                if not ok then
+                    assert prec_p le 2^14;
+                    prec_p*:=2;
+                    prec_C*:=2;
+                    vprintf pAdicEmbeddings : "pAdicEmbeddingsData : precisions increased to %o and %o in the matching of the roots\n",prec_p,prec_C;
+                end if;
+            until ok;
+        end if;
+        psi:=[ m[ind_c[k]] : k in [1..n] ];
+        assert #Seqset(psi) eq n;
+        vprint pAdicEmbeddings : "pAdicEmbeddingsData : roots matched";
 
         // Coordinates of elements of E in the power basis 1,F,...,F^(n-1).
         Mpow:=Matrix(Rationals(),[ AbsoluteCoordinates(F^i) : i in [0..n-1] ]);
@@ -142,7 +279,7 @@ The output is stored in an attribute of the isogeny class: the identification is
             return FieldOfFractions(Parent(r))!Evaluate(PolynomialRing(Integers())!(D*g),r) / D;
         end function;
 
-        // 3. and 4. Places and slots.
+        // 4. and 5. Places and slots.
         pl0,pl01,pl1:=PlacesOfQFAbove_p(isog);
         nus:=pl0 cat pl01 cat pl1;
         tnus:=UniformizersInQFAt_p(isog,nus); // tnus[i] is a uniformizer at nus[i] and a unit at the other places above p
