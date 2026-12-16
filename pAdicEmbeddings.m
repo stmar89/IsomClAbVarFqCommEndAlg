@@ -68,23 +68,43 @@ The output is stored in an attribute of the isogeny class: the identification is
         // root rc[i^c] (the direction was tested on examples with Galois splitting field: the relations rp[j]=g(rp[i]),
         // with g in Q[x], are respected by i:->i^c and not by i:->i^(c^-1)).
         _,_,S:=GaloisGroup(h : Type:="p-Adic", Prime:=p);
-        _,rc,T:=GaloisGroup(h : Type:="Complex");
+        _,_,T:=GaloisGroup(h : Type:="Complex");
         c:=GaloisGroupConjugation(S,T);
         vprint pAdicEmbeddings : "pAdicEmbeddingsData : Galois data and conjugation computed";
 
         // 2. The k-th complex embedding of E corresponds to the complex root closest to homs[k](F),
         // hence to the p-adic root with index psi[k].
+        // As for the p-adic roots in 3. below, the complex roots stored in T can have a precision which is far too
+        // low to tell them apart: precision 1 has been observed for x^6-5*x^5+40*x^3-320*x+512 over F_8. So we ask
+        // for them with precision prec_C and double prec_C until every embedding is matched with a root which is
+        // well separated from the others.
         homs:=HomsToC(E);
-        CC:=Parent(rc[1]);
-        psi:=[];
-        for hh in homs do
-            ds:=[ Abs(CC!hh(F)-r) : r in rc ];
-            min,ind:=Min(ds);
-            // the closest root must be well separated from the others
-            assert forall{ d : d in Remove(ds,ind) | d gt 10^6*min };
-            Append(~psi,ind^(c^-1));
-        end for;
-        assert #Seqset(psi) eq n;
+        prec_C:=Precision(Codomain(homs[1]));
+        repeat
+            rc:=[ GaloisRoot(i,T : Prec:=prec_C) : i in [1..n] ];
+            CC:=Parent(rc[1]);
+            psi:=[];
+            ok:=true;
+            for hh in homs do
+                ds:=[ Abs(CC!hh(F)-r) : r in rc ];
+                min,ind:=Min(ds);
+                // the closest root must be well separated from the others
+                if not forall{ d : d in Remove(ds,ind) | d gt 10^6*min } then
+                    ok:=false;
+                    break;
+                end if;
+                Append(~psi,ind^(c^-1));
+            end for;
+            ok:=ok and #Seqset(psi) eq n;
+            if not ok then
+                // the roots of h are distinct, so enough precision separates them. Above the precision of homs the
+                // comparison cannot improve any more: then it is the precision of the default real field which is
+                // too low (see HomsToC).
+                assert prec_C lt 8*Precision(Codomain(homs[1]));
+                prec_C*:=2;
+                vprintf pAdicEmbeddings : "pAdicEmbeddingsData : complex precision increased to %o\n",prec_C;
+            end if;
+        until ok;
 
         // Coordinates of elements of E in the power basis 1,F,...,F^(n-1).
         Mpow:=Matrix(Rationals(),[ AbsoluteCoordinates(F^i) : i in [0..n-1] ]);
