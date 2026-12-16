@@ -375,3 +375,66 @@ The slots of the embeddings are the ones of pAdicEmbeddingsData, which fixes an 
     vprint AdmissibleCMType : "LocalSignAtRamifiedPlace : end";
     return c eq kk!1 select 1 else -1;
 end intrinsic;
+
+/* TESTS
+
+    printf "### Testing LocalSignAtInertPlace and LocalSignAtRamifiedPlace:";
+    //AttachSpec("depends.spec"); AttachSpec("spec");
+    SetAssertions(2);
+    PP<x>:=PolynomialRing(Integers());
+    // the places above p which are fixed by the CM-involution, split into ramified and inert over E^+
+    conj_stable_places:=function(isog)
+        OE:=MaximalOrder(DeligneAlgebra(isog));
+        cs:=[ nu : nu in pAdicEmbeddingsData(isog) | IsConjugateStable(nu) ];
+        ram:=[ nu : nu in cs | forall{ z : z in ZBasis(OE) | ComplexConjugate(z)-z in nu } ];
+        return ram,[ nu : nu in cs | not nu in ram ];
+    end function;
+    // For each Weil polynomial, the set of the CM-types for which the product of the local signs over the
+    // places which are not split is 1. For the first three classes this is exactly the set of the CM-types
+    // which give the expected number of principal polarizations; for the last two the latter is larger,
+    // because so is the obstruction group X.
+    //  x^4+3*x^2+9              : one inert place over F_3
+    //  x^4+3*x^3+6*x^2+9*x+9    : two ramified places over F_3
+    //  x^4-3*x^2+9              : two ramified places over F_3
+    //  x^4+9*x^2+81             : two ramified places over F_9
+    //  x^4+3*x^3+18*x^2+27*x+81 : one ramified and one inert place over F_9
+    data:=[ <x^4+3*x^2+9,[2,3]>, <x^4+3*x^3+6*x^2+9*x+9,[2,3]>, <x^4-3*x^2+9,[1,4]>,
+            <x^4+9*x^2+81,[1,4]>, <x^4+3*x^3+18*x^2+27*x+81,[1,4]> ];
+    for d in data do
+        isog:=IsogenyClass(d[1]);
+        ram,inert:=conj_stable_places(isog);
+        PHIs:=AllCMTypes(isog);
+        signs:=[ [ LocalSignAtRamifiedPlace(isog,PHI,nu) : nu in ram ] cat
+                 [ LocalSignAtInertPlace(isog,PHI,nu) : nu in inert ] : PHI in PHIs ];
+        assert [ i : i in [1..#PHIs] | &*signs[i] eq 1 ] eq d[2];
+        printf ".";
+    end for;
+    // Flipping one conjugate pair of embeddings of PHI at a place nu changes the sign at nu and leaves the
+    // signs at the other places unchanged. This is what the rule which turns a Shimura-Taniyama CM-type
+    // into an admissible one relies on. The class below has one ramified and one inert place.
+    isog:=IsogenyClass(x^4+3*x^3+18*x^2+27*x+81);
+    E:=DeligneAlgebra(isog);
+    F:=PrimitiveElement(E);
+    homs:=HomsToC(E);
+    eps:=10^(-Precision(Codomain(homs[1])) div 2);
+    bar:=[ rep{ k2 : k2 in [1..#homs] | Abs(ComplexConjugate(homs[k](F))-homs[k2](F)) lt eps } :
+           k in [1..#homs] ];
+    nus,place:=pAdicEmbeddingsData(isog);
+    ram,inert:=conj_stable_places(isog);
+    sign:=function(PHI,nu)
+        return nu in ram select LocalSignAtRamifiedPlace(isog,PHI,nu) else LocalSignAtInertPlace(isog,PHI,nu);
+    end function;
+    for nu in ram cat inert do
+        i:=Index(nus,nu);
+        for PHI in AllCMTypes(isog) do
+            ks:=[ IndexOfHomToC(isog,hh) : hh in Homs(PHI) ];
+            k0:=rep{ k : k in ks | place[k] eq i };
+            PHI_flip:=CMType([ homs[k eq k0 select bar[k] else k] : k in ks ]);
+            assert sign(PHI_flip,nu) eq -sign(PHI,nu);
+            assert forall{ nu2 : nu2 in ram cat inert | nu2 eq nu or sign(PHI_flip,nu2) eq sign(PHI,nu2) };
+        end for;
+        printf ".";
+    end for;
+    SetAssertions(1);
+    printf " all good!";
+*/

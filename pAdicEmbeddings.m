@@ -426,3 +426,51 @@ intrinsic SlotCounts(isog::IsogenyClassFq, PHI::AlgEtQCMType, nu::AlgEtQIdl) -> 
     ks:=[ IndexOfHomToC(isog,hh) : hh in Homs(PHI) ];
     return [ #[ k : k in ks | place[k] eq i and slot[k] eq j ] : j in [0..f-1] ];
 end intrinsic;
+
+/* TESTS
+
+    printf "### Testing pAdicEmbeddingsData, pAdicEmbeddingValues, IsShimuraTaniyama and SlotCounts:";
+    //AttachSpec("depends.spec"); AttachSpec("spec");
+    SetAssertions(2);
+    PP<x>:=PolynomialRing(Integers());
+    // x^4+3*x^2+9 : irreducible, one place above 3, inert over E^+;
+    // x^4+3*x^3+6*x^2+9*x+9 = (x^2+3)*(x^2+3*x+3) : reducible, two ramified places; it is also the example
+    //   on which Magma's GaloisGroup is wrong, so it exercises consistent_matching;
+    // x^4+2*x^3+4*x^2+4*x+4 = (x^2+2)*(x^2+2*x+2) over F_2 : the two factors generate different quadratic
+    //   fields, which is the height two tower of consistent_matching.
+    for h in [ x^4+3*x^2+9, x^4+3*x^3+6*x^2+9*x+9, x^4+2*x^3+4*x^2+4*x+4 ] do
+        isog:=IsogenyClass(h);
+        E:=DeligneAlgebra(isog);
+        n:=AbsoluteDimension(E);
+        nus,place,slot:=pAdicEmbeddingsData(isog);
+        assert #place eq n and #slot eq n;
+        for i in [1..#nus] do
+            // the embeddings inducing nu are e_nu*f_nu, equally distributed among the f_nu slots
+            ks:=[ k : k in [1..n] | place[k] eq i ];
+            assert #ks eq RamificationIndex(nus[i])*InertiaDegree(nus[i]);
+            assert forall{ j : j in [0..InertiaDegree(nus[i])-1] |
+                           #[ k : k in ks | slot[k] eq j ] eq RamificationIndex(nus[i]) };
+        end for;
+        // the index k is the one of HomsToC
+        assert forall{ k : k in [1..n] | IndexOfHomToC(isog,HomsToC(E)[k]) eq k };
+        // the images of the Frobenius are roots of the Weil polynomial
+        vals:=pAdicEmbeddingValues(isog,PrimitiveElement(E),30);
+        assert forall{ v : v in vals | IsWeaklyZero(Evaluate(PolynomialRing(Parent(v))!h,v)) };
+        // a uniformizer at nu has positive valuation exactly at the embeddings which induce nu
+        for i in [1..#nus] do
+            tv:=pAdicEmbeddingValues(isog,UniformizersInQFAt_p(isog,[nus[i]])[1],30);
+            assert forall{ k : k in [1..n] | (Valuation(tv[k]) gt 0) eq (place[k] eq i) };
+        end for;
+        // the Shimura-Taniyama condition holds for at least one CM-type, and the slot counts of PHI at nu
+        // add up to the number of embeddings of PHI which induce nu
+        for PHI in AllCMTypes(isog) do
+            ks:=[ IndexOfHomToC(isog,hh) : hh in Homs(PHI) ];
+            assert forall{ i : i in [1..#nus] |
+                           &+SlotCounts(isog,PHI,nus[i]) eq #[ k : k in ks | place[k] eq i ] };
+        end for;
+        assert exists{ PHI : PHI in AllCMTypes(isog) | IsShimuraTaniyama(isog,PHI) };
+        printf ".";
+    end for;
+    SetAssertions(1);
+    printf " all good!";
+*/
