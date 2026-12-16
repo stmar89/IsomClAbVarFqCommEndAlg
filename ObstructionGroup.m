@@ -58,11 +58,6 @@
 // chi^(2) is spanned by the vectors with a single 1, in the component of each such place. Otherwise the
 // symbols are computed one by one, as Hilbert symbols of the units of a finite quotient of B: by
 // Proposition 3.7(a) the character kills 1+8*O_(E^+), so the units of B/(B meet 8*O_(E^+)) suffice.
-// The only step which can fail is Magma's HilbertSymbol at a dyadic place; if it does, the group which is
-// returned is a subgroup of X and the second return value of the intrinsic is false. The group which is
-// returned is in any case contained in X, so a pair which is predicted to be admissible is admissible,
-// while a pair which is not predicted to be so may still be admissible when the second return value is
-// false.
 
 declare verbose ObstructionGroup,2;
 
@@ -120,6 +115,9 @@ dyadic_sign_vectors:=function(B,Ep,gammap,t)
         col:=[];
         for i in [1..t] do
             gi,vs:=Explode(data[i]);
+            // gamma_i is zero only if E_i equals E_i^+, which does not happen since E is a CM algebra;
+            // HilbertSymbol refuses a zero argument, so we name the condition here
+            assert gi ne 0;
             syms:=[ HilbertSymbol(nfsp[i]!Components(r)[i],gi,v) : v in vs ];
             assert forall{ s : s in syms | s in {1,-1} };
             Append(~col,&*syms eq 1 select 0 else 1);
@@ -129,8 +127,8 @@ dyadic_sign_vectors:=function(B,Ep,gammap,t)
     return out;
 end function;
 
-intrinsic ObstructionGroup(isog::IsogenyClassFq) -> ModTupFld,BoolElt
-{Given an isogeny class of abelian varieties over a finite field with commutative endomorphism algebra E, with Weil polynomial h=h_1*...*h_t, it returns the obstruction group X of the isogeny class as a subspace of the F_2-vector space of dimension t, under the identification (-1)^b <-> b, the i-th coordinate corresponding to the i-th component of E, that is, to the i-th irreducible factor of h. Admissibility of a pair (delta,PHI) can be changed at the factors of a subset S of the components precisely when the corresponding vector lies in X, so every pair is admissible if and only if X is everything. The second return value says whether X is computed exactly: it is false only if the computation of the symbols at a dyadic place fails, in which case the output is a subgroup of X. The output is stored in an attribute populated on demand.}
+intrinsic ObstructionGroup(isog::IsogenyClassFq) -> ModTupFld
+{Given an isogeny class of abelian varieties over a finite field with commutative endomorphism algebra E, with Weil polynomial h=h_1*...*h_t, it returns the obstruction group X of the isogeny class as a subspace of the F_2-vector space of dimension t, under the identification (-1)^b <-> b, the i-th coordinate corresponding to the i-th component of E, that is, to the i-th irreducible factor of h. Admissibility of a pair (delta,PHI) can be changed at the factors of a subset S of the components precisely when the corresponding vector lies in X, so every pair is admissible if and only if X is everything. The output is stored in an attribute populated on demand.}
     if not assigned isog`ObstructionGroup then
         vprint ObstructionGroup : "ObstructionGroup : start";
         R:=ZFVOrder(isog);
@@ -152,7 +150,6 @@ intrinsic ObstructionGroup(isog::IsogenyClassFq) -> ModTupFld,BoolElt
         // the vector ((-1)^g_i)_i with g_i=[E_i^+:Q]=deg(h_i)/2, which lies in X by the product formula
         gens:=[ V | V![ (Degree(DefiningPolynomial(nfs[i])) div 2) mod 2 : i in [1..t] ] ];
 
-        exact:=true;
         // only the primes at which E/E^+ ramifies contribute, and such a prime divides the discriminant
         // of one of the components of E
         ls:={ Integers() | };
@@ -190,14 +187,7 @@ intrinsic ObstructionGroup(isog::IsogenyClassFq) -> ModTupFld,BoolElt
                 else
                     F:=PrimitiveElement(E);
                     gammap:=preimage_in_real_subalgebra(Ep,mp,(F-ComplexConjugate(F))^2);
-                    try
-                        gens cat:=[ V!col : col in dyadic_sign_vectors(B,Ep,gammap,t) ];
-                    catch err
-                        // Magma's HilbertSymbol at a dyadic place is the only step of the computation
-                        // which can fail; the group returned is then only a subgroup of X
-                        vprintf ObstructionGroup : "ObstructionGroup : the symbols at 2 failed: %o\n",err`Object;
-                        exact:=false;
-                    end try;
+                    gens cat:=[ V!col : col in dyadic_sign_vectors(B,Ep,gammap,t) ];
                 end if;
                 continue l;
             end if;
@@ -216,15 +206,10 @@ intrinsic ObstructionGroup(isog::IsogenyClassFq) -> ModTupFld,BoolElt
         end for;
 
         X:=sub< V | gens >;
-        // a part which is not computed can only make X bigger, so nothing is missing when the group
-        // found is already everything
-        if Dimension(X) eq t then
-            exact:=true;
-        end if;
-        vprintf ObstructionGroup : "ObstructionGroup : end, dimension %o out of %o, exact %o\n",Dimension(X),t,exact;
-        isog`ObstructionGroup:=<X,exact>;
+        vprintf ObstructionGroup : "ObstructionGroup : end, dimension %o out of %o\n",Dimension(X),t;
+        isog`ObstructionGroup:=X;
     end if;
-    return Explode(isog`ObstructionGroup);
+    return isog`ObstructionGroup;
 end intrinsic;
 
 /* TESTS
@@ -233,7 +218,7 @@ end intrinsic;
     //AttachSpec("depends.spec"); AttachSpec("spec");
     SetAssertions(2);
     PP<x>:=PolynomialRing(Integers());
-    // For each Weil polynomial, the dimension of X and whether the computation is exact.
+    // For each Weil polynomial, the dimension of X.
     // x^4+3*x^3+6*x^2+9*x+9 = (x^2+3)*(x^2+3*x+3), x^4-3*x^2+9 = (x^2-3*x+3)*(x^2+3*x+3) and
     // x^4+9*x^2+81 = (x^2-3*x+9)*(x^2+3*x+9) : in each of them the two components define the same
     //   imaginary quadratic field and the prime 3, the only one ramified in it, divides the resultant of
@@ -251,18 +236,18 @@ end intrinsic;
     //   not maximal at it, and this time the symbols give a proper subgroup. The vector ((-1)^g_i)_i is
     //   (-1,1), because g_1=1 is odd and g_2=2 is even, and X is the group it generates: as in Remark
     //   3.10 of the delta-note, the pair can be changed freely at the first factor and not at the second.
-    data:=[ <x^4+3*x^3+6*x^2+9*x+9,1,true>, <x^4-3*x^2+9,1,true>, <x^4+9*x^2+81,1,true>,
-            <x^4+4*x^2+16,2,true>, <x^6-x^5+15*x^3-25*x+125,1,true>,
-            <x^4+x^3+4*x^2+2*x+4,2,true>, <x^4+2*x^3+4*x^2+4*x+4,2,true>,
-            <x^6+6*x^5-66*x^3+726*x+1331,1,true> ];
+    data:=[ <x^4+3*x^3+6*x^2+9*x+9,1>, <x^4-3*x^2+9,1>, <x^4+9*x^2+81,1>,
+            <x^4+4*x^2+16,2>, <x^6-x^5+15*x^3-25*x+125,1>,
+            <x^4+x^3+4*x^2+2*x+4,2>, <x^4+2*x^3+4*x^2+4*x+4,2>,
+            <x^6+6*x^5-66*x^3+726*x+1331,1> ];
     for d in data do
         isog:=IsogenyClass(d[1]);
-        X,exact:=ObstructionGroup(isog);
+        X:=ObstructionGroup(isog);
         E:=Algebra(ZFVOrder(isog));
         // the coordinates of X correspond to the components of E, which are the factors of h
         assert &*[ PP!DefiningPolynomial(K) : K in Components(E) ] eq d[1];
         assert Degree(X) eq #Components(E);
-        assert Dimension(X) eq d[2] and exact eq d[3];
+        assert Dimension(X) eq d[2];
         printf ".";
     end for;
     SetAssertions(1);

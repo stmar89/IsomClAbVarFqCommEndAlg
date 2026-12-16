@@ -513,15 +513,13 @@ end intrinsic;
 // Admissible CM-types
 /////////////////////////////////////////////////////
 
-intrinsic IsAdmissibleCMType(isog::IsogenyClassFq, PHI::AlgEtQCMType) -> BoolElt,BoolElt
-{Returns whether the pair (delta,PHI) is admissible, where delta is the element used by the package for the duality: that is, whether the duality given by delta and the positivity given by the CM-type PHI come from the same polarization, so that PHI is the CM-type to use to test the positivity of the polarizations. The criterion is the one of Propositions 3.14 and 3.15 of the delta-note: the vector whose i-th coordinate is the product of the local signs at the non-split places of the i-th component of E must lie in the obstruction group X. If X is everything, then every CM-type is admissible and no sign is computed. The second return value says whether the answer is certain: it is false only when the first one is false and X is not known exactly, see ObstructionGroup.}
-    X,exact:=ObstructionGroup(isog);
+intrinsic IsAdmissibleCMType(isog::IsogenyClassFq, PHI::AlgEtQCMType) -> BoolElt
+{Returns whether the pair (delta,PHI) is admissible, where delta is the element used by the package for the duality: that is, whether the duality given by delta and the positivity given by the CM-type PHI come from the same polarization, so that PHI is the CM-type to use to test the positivity of the polarizations. The criterion is the one of Propositions 3.14 and 3.15 of the delta-note: the vector whose i-th coordinate is the product of the local signs at the non-split places of the i-th component of E must lie in the obstruction group X. If X is everything, then every CM-type is admissible and no sign is computed.}
+    X:=ObstructionGroup(isog);
     if Dimension(X) eq Degree(X) then
-        return true,true; // every pair is admissible: Corollary 3.9 of the delta-note
+        return true; // every pair is admissible: Corollary 3.9 of the delta-note
     end if;
-    ans:=obstruction_vector(isog,local_signs(isog,PHI)) in X;
-    // a vector in the group which has been computed is in X, so a positive answer is always certain
-    return ans,ans or exact;
+    return obstruction_vector(isog,local_signs(isog,PHI)) in X;
 end intrinsic;
 
 intrinsic AdmissibleCMType(isog::IsogenyClassFq) -> AlgEtQCMType
