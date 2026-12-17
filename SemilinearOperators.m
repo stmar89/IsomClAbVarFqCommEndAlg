@@ -80,12 +80,17 @@ end function;
 ///////////////////////////////////////////////////////////////////////////////
 
 intrinsic AlphaWTypeAtPlace(isog::IsogenyClassFq,nu::AlgEtQIdl,m::RngIntElt)->AlgEtQElt,AlgEtQIdl
-{Given an isogeny class isog, a place nu of the DeligneAlgebra and a positive integer m, returns an integral element alpha of the DieudonneAlgebra A whose image in the quotient (OA/p^mOA)_nu is congruent to the nu-component alpha_nu of an element of of W-type, that is, such that alpha'_nu=(1,....,1,u) where N_(LE_nu/E_nu)(u)=pi_nu. Moreover, it returns also the product of maximal ideals of A above nu, raised to the power m*e where e is the common ramification index.}
+{Given an isogeny class isog, a place nu of the DeligneAlgebra and a positive integer m, returns an integral element alpha of the DieudonneAlgebra A whose image in the quotient (OA/p^mOA)_nu is congruent to the nu-component alpha_nu of an element of of W-type, that is, such that alpha'_nu=(1,....,1,u) where N_(LE_nu/E_nu)(u)=pi_nu. Moreover, it returns also the product of maximal ideals of A above nu, raised to the power m'*e where e is the common ramification index and m'>=m is the precision at which alpha was computed: an element computed by a previous call with a larger precision is returned.}
     if not assigned isog`AlphaWType then
         isog`AlphaWType:=AssociativeArray();
     end if;
     nu_Hash:=myHash(nu);
-    if not IsDefined(isog`AlphaWType,nu_Hash) then
+    // The cache stores <m,alpha_nu,PPs_nu_m_prod>, where m is the precision of the computation. A request at a
+    // larger precision recomputes alpha_nu, a request at a smaller one returns the stored alpha_nu, which is
+    // correct also modulo the smaller power of the places. The recomputed alpha_nu can differ from the stored
+    // one, since the preimages taken below are not unique. This is harmless: the only caller,
+    // SemilinearOperatorsWType, is computed once for each isogeny class.
+    if not IsDefined(isog`AlphaWType,nu_Hash) or isog`AlphaWType[nu_Hash][1] lt m then
         _,_,_,_,A,pi_A,_,Delta_map:=DieudonneAlgebraCommEndAlg(isog);
         p:=CharacteristicFiniteField(isog);
         a:=Ilog(p,FiniteField(isog));
@@ -162,9 +167,10 @@ intrinsic AlphaWTypeAtPlace(isog::IsogenyClassFq,nu::AlgEtQIdl,m::RngIntElt)->Al
         // Check that alpha_nu of W-type: 1 in all components but the last one, and with sigma-norm = pi_nu
         assert forall{i:i in [1..g_nu-1]|alpha_nu-1 in PPs_nu_m[i]};
         assert forall{i:i in [1..g_nu]|X-pi_A in PPs_nu_m[i]} where X:=&*[alpha_nu@qOA_mod_I@(sigma^i)@@qOA_mod_I:i in [0..a-1]];
-        isog`AlphaWType[nu_Hash]:=<alpha_nu,PPs_nu_m_prod>;
+        isog`AlphaWType[nu_Hash]:=<m,alpha_nu,PPs_nu_m_prod>;
     end if;
-    return Explode(isog`AlphaWType[nu_Hash]);
+    _,alpha_nu,PPs_nu_m_prod:=Explode(isog`AlphaWType[nu_Hash]);
+    return alpha_nu,PPs_nu_m_prod;
 end intrinsic;
 
 intrinsic AlphaDualAtNonConjStablePlace(isog::IsogenyClassFq,nu::AlgEtQIdl,m::RngIntElt)->AlgEtQElt,AlgEtQElt
@@ -175,7 +181,13 @@ intrinsic AlphaDualAtNonConjStablePlace(isog::IsogenyClassFq,nu::AlgEtQIdl,m::Rn
         isog`AlphaDualAtNonConjStablePlace:=AssociativeArray();
     end if;
     nu_Hash:=myHash(nu);
-    if not IsDefined(isog`AlphaDualAtNonConjStablePlace,nu_Hash) then
+    // The cache stores <m,alpha_nu,q_alpha_nu>, where m is the precision of the computation. A request at a
+    // larger precision recomputes the elements, a request at a smaller one returns the stored ones, which are
+    // correct also at the smaller precision. The recomputed elements can differ from the stored ones, since the
+    // preimages taken below are not unique. This is harmless: delta_nu=1 for every choice, and the only caller,
+    // SemilinearOperatorsDualComp, is computed once for each isogeny class.
+    if not IsDefined(isog`AlphaDualAtNonConjStablePlace,nu_Hash) or
+                                                    isog`AlphaDualAtNonConjStablePlace[nu_Hash][1] lt m then
         m2:=2*m; // later we need to take the pre-image on RR:=Rs_nu[g_nu] by the multiplication by the 
                  // the exact element u0. I think we need to double the precision to make sure that q_alpha_nu
                  // is computed at precision m.
@@ -288,9 +300,10 @@ intrinsic AlphaDualAtNonConjStablePlace(isog::IsogenyClassFq,nu::AlgEtQIdl,m::Rn
                                 embs[i](q_u0) : i in [1..g_nu]])@@pr; // in A 
         q_alpha_nu:=q_gamma_A*q_beta_A; // in OA, at precision m
         assert alpha_nu*q_alpha_nu - q in PPs_nu_m_prod;
-        isog`AlphaDualAtNonConjStablePlace[nu_Hash]:=<alpha_nu,q_alpha_nu>;
+        isog`AlphaDualAtNonConjStablePlace[nu_Hash]:=<m,alpha_nu,q_alpha_nu>;
     end if;
-    return Explode(isog`AlphaDualAtNonConjStablePlace[nu_Hash]);
+    _,alpha_nu,q_alpha_nu:=Explode(isog`AlphaDualAtNonConjStablePlace[nu_Hash]);
+    return alpha_nu,q_alpha_nu;
 end intrinsic;
 
 intrinsic AlphaDualAtConjStablePlaceRhoId(isog::IsogenyClassFq,nu::AlgEtQIdl,m::RngIntElt)->AlgEtQElt,AlgEtQElt
@@ -462,7 +475,15 @@ intrinsic AlphaDualAtConjStablePlaceRhoNotId(isog::IsogenyClassFq,nu::AlgEtQIdl,
         isog`AlphaDualAtConjStablePlaceRhoNotId:=AssociativeArray();
     end if;
     nu_Hash:=myHash(nu);
-    if not IsDefined(isog`AlphaDualAtConjStablePlaceRhoNotId,nu_Hash) then
+    // The cache stores <m,alpha_nu>, where m is the precision of the computation. A request at a larger
+    // precision recomputes alpha_nu, a request at a smaller one returns the stored alpha_nu, which is correct
+    // also at the smaller precision. The recomputed alpha_nu can differ from the stored one, since the
+    // preimages taken below are not unique. This is harmless: delta_nu=1 for every choice; the local sign at
+    // nu (AdmissibleCMType.m) reads only the valuations of alpha_nu at the places above nu, which are the same
+    // for every choice (alpha_nu is 1, p, or a unit times 1 or p at each of them, see the asserts below); and
+    // SemilinearOperatorsDualComp, the other caller, is computed once for each isogeny class.
+    if not IsDefined(isog`AlphaDualAtConjStablePlaceRhoNotId,nu_Hash) or
+                                                isog`AlphaDualAtConjStablePlaceRhoNotId[nu_Hash][1] lt m then
         p:=CharacteristicFiniteField(isog);
         a:=Ilog(p,FiniteField(isog));
         assert IsEven(a);
@@ -557,9 +578,9 @@ intrinsic AlphaDualAtConjStablePlaceRhoNotId(isog::IsogenyClassFq,nu::AlgEtQIdl,
         assert alpha_nu-eps_A_bar in PPs_nu_m[g_nu div 2];
         assert alpha_nu-p*eps_A_inv in PPs_nu_m[g_nu];
         assert forall{i:i in [1..g_nu]|X-pi_A in PPs_nu_m[i]} where X:=&*[alpha_nu@qOA_mod_I@(sigma^i)@@qOA_mod_I:i in [0..a-1]];
-        isog`AlphaDualAtConjStablePlaceRhoNotId[nu_Hash]:=alpha_nu;
+        isog`AlphaDualAtConjStablePlaceRhoNotId[nu_Hash]:=<m,alpha_nu>;
     end if;
-    return isog`AlphaDualAtConjStablePlaceRhoNotId[nu_Hash];
+    return isog`AlphaDualAtConjStablePlaceRhoNotId[nu_Hash][2];
 end intrinsic;
 
 ///////////////////////////////////////////////////////////////////////////////////
@@ -1050,6 +1071,50 @@ end intrinsic;
         end for;
         printf ".";
     end for;
+    // The caches of AlphaWTypeAtPlace, AlphaDualAtNonConjStablePlace and AlphaDualAtConjStablePlaceRhoNotId
+    // honour the precision: a call at precision m+3 after one at precision m returns elements that are correct
+    // modulo the (m+3)-th power of the places above nu, and a later call at precision m returns the same
+    // elements. Before 2026-12-17 the second call returned the elements of precision m. The class
+    // x^6-3*x^4+2*x^3-12*x^2+64 over F_4 has places of the three kinds.
+    isog:=IsogenyClass(x^6-3*x^4+2*x^3-12*x^2+64);
+    p:=CharacteristicFiniteField(isog);
+    q:=FiniteField(isog);
+    a:=Ilog(p,q);
+    _,_,_,_,A,pi_A:=DieudonneAlgebraCommEndAlg(isog);
+    bar_onA:=BarOnDieudonneAlgebra(isog);
+    conj_pairs,_,rho_notid:=SortPlacesOfQFAbove_p(isog);
+    assert #conj_pairs gt 0 and #rho_notid gt 0;
+    m:=2;
+    _,qOA,sigma:=SigmaOnQuotientOfOA(isog,p^(m+4)*MaximalOrder(A));
+    Nsigma:=func< z | &*[ z@qOA@(sigma^i)@@qOA : i in [0..a-1] ] >; // the sigma-norm, modulo p^(m+4)
+    PPs_prod:=func< nu | &*[ P^(RamificationIndex(nu)*(m+3)) :
+                                                P in PlacesOfDieudonneAlgebraSortedBySigmaAbovePlaceOfQF(isog,nu) ] >;
+    nus0,nus01,nus1:=PlacesOfQFAbove_p(isog);
+    for nu in nus0 cat nus01 cat nus1 do
+        _:=AlphaWTypeAtPlace(isog,nu,m);
+        alpha,I:=AlphaWTypeAtPlace(isog,nu,m+3);
+        assert I eq PPs_prod(nu) and Nsigma(alpha)-pi_A in I;
+        alpha2,I2:=AlphaWTypeAtPlace(isog,nu,m);
+        assert alpha2 eq alpha and I2 eq I;
+    end for;
+    for pair in conj_pairs do
+        nu:=pair[1];
+        _:=AlphaDualAtNonConjStablePlace(isog,nu,m);
+        alpha,q_alpha:=AlphaDualAtNonConjStablePlace(isog,nu,m+3);
+        I:=PPs_prod(nu);
+        assert alpha*q_alpha-q in I and Nsigma(alpha)-pi_A in I;
+        alpha2,q_alpha2:=AlphaDualAtNonConjStablePlace(isog,nu,m);
+        assert alpha2 eq alpha and q_alpha2 eq q_alpha;
+    end for;
+    for nu in rho_notid do
+        _:=AlphaDualAtConjStablePlaceRhoNotId(isog,nu,m);
+        alpha:=AlphaDualAtConjStablePlaceRhoNotId(isog,nu,m+3);
+        I:=PPs_prod(nu);
+        // the sigma-norm is pi, and Property (*) with delta=1 reads alpha*bar(alpha)=p
+        assert Nsigma(alpha)-pi_A in I and alpha*bar_onA(alpha)-p in I;
+        assert AlphaDualAtConjStablePlaceRhoNotId(isog,nu,m) eq alpha;
+    end for;
+    printf ".";
     // AlphaDualAtConjStablePlaceRhoId at a place nu=bar(nu) at which bar fixes the places of A above nu, with
     // g_nu=2 and a/g_nu=3: x^4+8*x^3+64*x^2+512*x+4096 over F_64, where pi=8*zeta_5 and 2 is inert in Q(zeta_5),
     // so that f_nu=4 and g_nu=gcd(6,4)=2. Property (*), alpha*bar(alpha)*sigma(delta^-1)=p*delta^-1, and
