@@ -392,6 +392,13 @@ intrinsic AlphaDualAtConjStablePlaceRhoId(isog::IsogenyClassFq,nu::AlgEtQIdl,m::
         //     delta_inv_nu=delta_inv_1*(1,p,...,p^(g-1))
         // with delta_inv_1 totally real satisfying
         //     delta_inv_1/tau(delta_inv_1) = u_nu*bar(u_nu)/p^g_nu.
+        // Here delta_inv_1 is computed in the residue ring at the last place PPs[g_nu] only, and the
+        // component of delta_inv_nu at PPs[i] is sigma^(g_nu-i) of it, times p^(i-1): the places are sorted so
+        // that sigma(PPs[i+1])=PPs[i], hence the component of sigma(x) at PPs[i] is determined by the one of x
+        // at PPs[i+1], and Property (*), alpha*bar(alpha)*sigma(delta_inv)=p*delta_inv, reads
+        //     sigma(delta_inv)_i = p*delta_inv_i                         for i<g_nu (alpha is 1 there),
+        //     u_nu*bar(u_nu)*sigma(delta_inv)_g_nu = p*delta_inv_g_nu,
+        // which holds exactly when delta_inv_i=sigma^(g_nu-i)(delta_inv_1)*p^(i-1) and delta_inv_1 is as above.
         pg_nu:=A!(p^g_nu);
         a_div_g_nu:=Integers()!(a/g_nu);
         U:=&*[alpha_nu@qOA_mod_I@(sigma^i)@@qOA_mod_I:i in [0..g_nu-1]]; // = (u_nu,...,u_nu) in A
@@ -419,11 +426,19 @@ intrinsic AlphaDualAtConjStablePlaceRhoId(isog::IsogenyClassFq,nu::AlgEtQIdl,m::
         // tau/id only on U_gnu_TP
         id_over_tau:=hom<U_gnu_TP->U_gnu_TP|[U_gnu_TP.i-U_gnu_TP!((U_gnu_TP.i@tau)) :i in [1..Ngens(U_gnu_TP)]]>;
         assert &+[UU@(tau^i) :i in [0..(a_div_g_nu)-1]] eq Zero(U_gnu); // N_{LE_nu/E_nu} = 1
-        delta1_inv:=((U_gnu_TP!UU)@@id_over_tau)@u_gnu; //in A
-        delta_inv_nu:=CRT(PPs_nu_m,[delta1_inv*p^(i-1):i in [1..g_nu]]);
+        delta1_inv:=((U_gnu_TP!UU)@@id_over_tau)@u_gnu; //in A, correct at PPs[g_nu] only
+        // The component at PPs[i] is sigma^(g_nu-i)(delta1_inv)*p^(i-1), see the comment above. The residues
+        // of the lift delta1_inv at the other places PPs[i] are arbitrary, so using delta1_inv itself there can
+        // break Property (*) when g_nu>=2: it does for x^4+8*x^3+64*x^2+512*x+4096 over F_64 (see the tests).
+        // The precision m2 of sigma exceeds m, and sigma^(g_nu-i) maps PPs[g_nu]^(e_nu*m) onto PPs[i]^(e_nu*m).
+        delta_inv_nu:=CRT(PPs_nu_m,[ (i eq g_nu select delta1_inv else
+                                      delta1_inv@qOA_mod_I@(sigma^(g_nu-i))@@qOA_mod_I)*p^(i-1) : i in [1..g_nu]]);
         while IsZeroDivisor(delta_inv_nu) do
             delta_inv_nu+:=Random(PPs_nu_m_prod);
         end while;
+        // Property (*) and bar(delta)=delta at every place above nu, modulo PPs[i]^(e_nu*m)
+        assert2 forall{ P : P in PPs_nu_m | alpha_nu*bar_onA(alpha_nu)*(delta_inv_nu@qOA_mod_I@sigma@@qOA_mod_I)
+                                            -p*delta_inv_nu in P and bar_onA(delta_inv_nu)-delta_inv_nu in P };
         isog`AlphaDualAtConjStablePlaceRhoId[nu_Hash]:=<alpha_nu,delta_inv_nu>;
 //        delta_nu:=[delta1*p^-(i-1):i in [1..g_nu]];
 //        delta_nu:=[pg_nu*x:x in delta_nu]; // to make sure that it is in OA
@@ -1035,6 +1050,32 @@ end intrinsic;
         end for;
         printf ".";
     end for;
+    // AlphaDualAtConjStablePlaceRhoId at a place nu=bar(nu) at which bar fixes the places of A above nu, with
+    // g_nu=2 and a/g_nu=3: x^4+8*x^3+64*x^2+512*x+4096 over F_64, where pi=8*zeta_5 and 2 is inert in Q(zeta_5),
+    // so that f_nu=4 and g_nu=gcd(6,4)=2. Property (*), alpha*bar(alpha)*sigma(delta^-1)=p*delta^-1, and
+    // bar(delta)=delta must hold at both places above nu. Before 2026-12-17 the component of delta^-1 at
+    // PPs[1] was the residue there of an arbitrary lift of the solution at PPs[2], and the check below failed
+    // at both places.
+    // At assertion level 1: at level 2 the test takes minutes instead of seconds (A has dimension 24).
     SetAssertions(1);
+    isog:=IsogenyClass(x^4+8*x^3+64*x^2+512*x+4096);
+    p:=CharacteristicFiniteField(isog);
+    a:=Ilog(p,FiniteField(isog));
+    _,_,_,_,A:=DieudonneAlgebraCommEndAlg(isog);
+    bar_onA:=BarOnDieudonneAlgebra(isog);
+    _,rho_id,_:=SortPlacesOfQFAbove_p(isog);
+    assert #rho_id eq 1;
+    nu:=rho_id[1];
+    g_nu:=GCD(a,InertiaDegree(nu));
+    assert g_nu eq 2 and a div g_nu eq 3;
+    m:=a+g_nu+2; // the precision at which AdmissibleCMType.m asks for alpha and delta
+    _,qOA,sigma:=SigmaOnQuotientOfOA(isog,p^m*MaximalOrder(A));
+    alpha,delta_inv:=AlphaDualAtConjStablePlaceRhoId(isog,nu,m);
+    for P in PlacesOfDieudonneAlgebraSortedBySigmaAbovePlaceOfQF(isog,nu) do
+        Pm:=P^(RamificationIndex(nu)*m);
+        assert alpha*bar_onA(alpha)*(delta_inv@qOA@sigma@@qOA)-p*delta_inv in Pm;
+        assert bar_onA(delta_inv)-delta_inv in Pm;
+    end for;
+    printf ".";
     printf " all good!";
 */
