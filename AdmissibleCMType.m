@@ -30,21 +30,39 @@
 // Let E be the commutative endomorphism algebra of the isogeny class, A=L\otimes E the Dieudonne algebra,
 // alpha the coefficient of F=alpha*sigma and delta the element used for the duality (M^dual=delta^-1*bar(M)^t).
 // A pair (delta,PHI) is admissible when the duality given by delta and the positivity test given by the
-// CM-type PHI come from the same polarization. Admissibility is decided by finitely many local signs
-// c_v(delta) in {1,-1}, one for each place v of E^+ above p which is not split in E, modulo a global group X.
+// CM-type PHI come from the same polarization. Admissibility is decided, modulo a global group X, by finitely
+// many local signs c_v(delta) in {1,-1}, one for each place v of E^+ above p which is not split in E, and,
+// when PHI does not satisfy the Shimura-Taniyama condition, by a parity at the split places (see THE VERDICT).
 // This file computes the sign at an inert place, and at a ramified place when p is odd, with no condition
 // on the ramification index. The places of slope different from 1/2 lie above split places, where every
 // symbol is trivial, so no sign is needed on the etale and multiplicative parts.
 //
-// THE VERDICT. By Propositions 3.14 and 3.15 of the delta-note, the pair (delta,PHI) is admissible if and
-// only if the vector ob(delta,PHI), whose i-th coordinate is the product of the local signs over the
-// non-split places of the i-th component of E, lies in the obstruction group X of ObstructionGroup.m. In
-// particular, if X is everything, then every pair is admissible and no sign has to be computed. This is
-// what IsAdmissibleCMType tests. The signs of all the CM-types are obtained from those of a single one by
-// Proposition 4.7, which says that exchanging one embedding of PHI inducing nu with its conjugate changes
-// the sign at nu and leaves the signs at the other places unchanged: this gives both an admissible CM-type
-// without any search, in AdmissibleCMType, and all of them with one sign computation, in
-// AllAdmissibleCMTypes.
+// THE VERDICT. By Theorem 4.2 and Propositions 3.14 and 3.15 of the delta-note, the pair (delta,PHI) is
+// admissible if and only if a vector ob(delta,PHI) of F_2^t, with one coordinate for each component E_i of E,
+// lies in the obstruction group X of ObstructionGroup.m. In particular, if X is everything, then every pair
+// is admissible and no sign has to be computed. The vectors are written additively, (-1)^b <-> b.
+// 1) If PHI satisfies the Shimura-Taniyama condition, the i-th coordinate of ob(delta,PHI) is the product
+//    of the local signs over the non-split places of E_i.
+// 2) Otherwise, let PHI' be a CM-type satisfying the condition obtained from PHI by exchanging some conjugate
+//    pairs of embeddings, all of them inducing split places. The local signs of PHI and PHI' are the same,
+//    because they depend only on the embeddings inducing non-split places, and Theorem 4.2 gives
+//         ob(delta,PHI) = ob(delta,PHI') + chi(1,PHI/PHI'),
+//    where the i-th coordinate of chi(1,PHI/PHI') is the number k_i of exchanged pairs of embeddings of E_i,
+//    modulo 2: the factor of chi at a real place of E^+ is -1 exactly when the two CM-types differ on the
+//    pair of embeddings above it. At a split place nu each conjugate pair has one embedding inducing nu and
+//    one inducing bar(nu), so k_i is the sum of |PHI cap Sigma_nu|-s(nu)*n_nu modulo 2 over the split
+//    places of E_i, one nu for each pair {nu,bar(nu)} (the other one gives the opposite number). So for such
+//    a PHI the product of the local signs is not enough: for x^6+343 over F_7 it accepts all the 8
+//    CM-types, while 4 of them are admissible (Corollary 4.8). This is what IsAdmissibleCMType tests.
+// Proposition 4.7 says that exchanging one embedding of a Shimura-Taniyama PHI inducing a non-split place nu
+// with its conjugate changes the sign at nu and leaves the signs at the other places unchanged: this gives
+// an admissible CM-type, which satisfies the Shimura-Taniyama condition, without any search, in
+// AdmissibleCMType. Once one admissible pair (delta,PHI0) is known no other sign is needed, since Theorem 4.2
+// gives ob(delta,PHI)=ob(delta,PHI0)+chi(1,PHI/PHI0) for every CM-type PHI, with ob(delta,PHI0) in X: the
+// pair (delta,PHI) is admissible if and only if the vector of the numbers of conjugate pairs of each
+// component on which PHI and PHI0 differ, at split and non-split places alike, lies in X. This is
+// AllAdmissibleCMTypes, whose output has 2^(g-t)*#X elements (Corollary 4.8); it does not use the formula
+// in 2), so comparing the two is a real check.
 //
 // THE FORMULA AT AN INERT PLACE. With the numbering of the components of A_nu and of the slots of nu fixed
 // as below,
@@ -205,6 +223,67 @@ obstruction_vector:=function(isog,signs)
         end if;
     end for;
     return VectorSpace(GF(2),t)!v;
+end function;
+
+components_of_places:=function(isog)
+// Returns the sequence comp such that comp[j] is the index of the component of E containing the j-th place of
+// pAdicEmbeddingsData, in the numbering of OrthogonalIdempotents, which is the one of the coordinates of X,
+// and the number t of components. As in obstruction_vector, the component of a place is the only one whose
+// idempotent is not in it.
+    ids:=OrthogonalIdempotents(Algebra(ZFVOrder(isog)));
+    t:=#ids;
+    return [ rep{ i : i in [1..t] | not ids[i] in nu } : nu in pAdicEmbeddingsData(isog) ],t;
+end function;
+
+split_parity_vector:=function(isog,PHI)
+// Returns the vector chi(1,PHI/PHI') of F_2^t of THE VERDICT 2), at the top of the file, where PHI' satisfies
+// the Shimura-Taniyama condition and is obtained from PHI by exchanging conjugate pairs of embeddings inducing
+// split places only: its i-th coordinate is the number of exchanged pairs of the i-th component of E, modulo
+// 2, which does not depend on the choice of PHI'. It is 0 if PHI satisfies the condition.
+    bar:=conjugate_homs(isog);
+    nus,place:=pAdicEmbeddingsData(isog);
+    comp,t:=components_of_places(isog);
+    ks:=[ IndexOfHomToC(isog,hh) : hh in Homs(PHI) ];
+    v:=[ 0 : i in [1..t] ];
+    for j in [1..#nus] do
+        if IsConjugateStable(nus[j]) then
+            continue j; // a non-split place: it is accounted for by its local sign
+        end if;
+        homs_j:=[ k : k in [1..#place] | place[k] eq j ]; // Sigma_nu, the embeddings inducing nu=nus[j]
+        // bar(nu) is the place induced by the conjugate of any embedding inducing nu
+        jbar:=place[bar[homs_j[1]]];
+        assert jbar ne j;
+        if j gt jbar then
+            continue j; // one place for each pair {nu,bar(nu)}
+        end if;
+        // s(nu)*n_nu, the number of embeddings inducing nu in a CM-type satisfying the condition
+        need:=Slope(nus[j])*#homs_j;
+        assert IsCoercible(Integers(),need);
+        // Each conjugate pair of embeddings of Sigma_nu cup Sigma_bar(nu) has one embedding in Sigma_nu.
+        // Whatever PHI' is, the pairs on which PHI and PHI' differ are those of the symmetric difference of
+        // PHI cap Sigma_nu and PHI' cap Sigma_nu, whose size is congruent to |PHI cap Sigma_nu|-s(nu)*n_nu
+        // modulo 2.
+        v[comp[j]]+:=#[ k : k in ks | place[k] eq j ]-Integers()!need;
+    end for;
+    return VectorSpace(GF(2),t)![ x mod 2 : x in v ];
+end function;
+
+type_change_vector:=function(isog,PHI,PHI0)
+// Given two CM-types PHI and PHI0, returns the vector chi(1,PHI/PHI0) of F_2^t of the delta-note (Theorem
+// 4.2): its i-th coordinate is the number of conjugate pairs of embeddings of the i-th component of E on
+// which PHI and PHI0 differ, modulo 2, counting the pairs inducing split places as well as the others.
+    _,place:=pAdicEmbeddingsData(isog);
+    comp,t:=components_of_places(isog);
+    ks0:=[ IndexOfHomToC(isog,hh) : hh in Homs(PHI0) ];
+    v:=[ 0 : i in [1..t] ];
+    for hh in Homs(PHI) do
+        k:=IndexOfHomToC(isog,hh);
+        if not k in ks0 then
+            // PHI contains the embedding k and PHI0 its conjugate: the two CM-types differ on this pair
+            v[comp[place[k]]]+:=1;
+        end if;
+    end for;
+    return VectorSpace(GF(2),t)![ x mod 2 : x in v ];
 end function;
 
 shimura_taniyama_type:=function(isog)
@@ -411,7 +490,7 @@ end function;
 /////////////////////////////////////////////////////
 
 intrinsic LocalSignAtInertPlace(isog::IsogenyClassFq, PHI::AlgEtQCMType, nu::AlgEtQIdl) -> RngIntElt
-{Given a CM-type PHI and a place nu of the commutative endomorphism algebra E above p which is inert over E^+, that is, fixed by the CM-involution and not ramified over E^+, returns the local sign c_v(delta), which is 1 or -1, of the pair (delta,PHI) at the place v of E^+ below nu, where delta is the element used for the duality. The sign is 1 at every non-split place if and only if the pair is admissible, up to the global obstruction group X. Flipping one conjugate pair of embeddings of PHI inducing nu changes the sign.
+{Given a CM-type PHI and a place nu of the commutative endomorphism algebra E above p which is inert over E^+, that is, fixed by the CM-involution and not ramified over E^+, returns the local sign c_v(delta), which is 1 or -1, of the pair (delta,PHI) at the place v of E^+ below nu, where delta is the element used for the duality. If PHI satisfies the Shimura-Taniyama condition, the sign is 1 at every non-split place if and only if the pair is admissible, up to the global obstruction group X; for the other CM-types see IsAdmissibleCMType. Flipping one conjugate pair of embeddings of PHI inducing nu changes the sign.
 The slots of the embeddings are the ones of pAdicEmbeddingsData, which fixes an identification of an algebraic closure of Qp with C.}
     require IsConjugateStable(nu) : "nu must be fixed by the CM-involution: at a split place every symbol is trivial";
     require is_inert(isog,nu) : "nu must be inert over E^+: the sign at a ramified place is not implemented";
@@ -465,7 +544,7 @@ end intrinsic;
 /////////////////////////////////////////////////////
 
 intrinsic LocalSignAtRamifiedPlace(isog::IsogenyClassFq, PHI::AlgEtQCMType, nu::AlgEtQIdl) -> RngIntElt
-{Given a CM-type PHI and a place nu of the commutative endomorphism algebra E above p which is ramified over E^+, that is, fixed by the CM-involution and trivial on the residue field, returns the local sign c_v(delta), which is 1 or -1, of the pair (delta,PHI) at the place v of E^+ below nu, where delta is the element used for the duality. The sign is 1 at every non-split place if and only if the pair is admissible, up to the global obstruction group X. Flipping one conjugate pair of embeddings of PHI inducing nu changes the sign.
+{Given a CM-type PHI and a place nu of the commutative endomorphism algebra E above p which is ramified over E^+, that is, fixed by the CM-involution and trivial on the residue field, returns the local sign c_v(delta), which is 1 or -1, of the pair (delta,PHI) at the place v of E^+ below nu, where delta is the element used for the duality. If PHI satisfies the Shimura-Taniyama condition, the sign is 1 at every non-split place if and only if the pair is admissible, up to the global obstruction group X; for the other CM-types see IsAdmissibleCMType. Flipping one conjugate pair of embeddings of PHI inducing nu changes the sign.
 The residue characteristic must be odd; the ramification index of nu over Qp is arbitrary, wild ramification included (delta-note Prop. 4.9).
 The slots of the embeddings are the ones of pAdicEmbeddingsData, which fixes an identification of an algebraic closure of Qp with C. The roots of -p which normalize the signs are chosen once for the whole isogeny class, so only the product of the signs over all the places is meaningful.}
     p:=CharacteristicFiniteField(isog);
@@ -514,12 +593,14 @@ end intrinsic;
 /////////////////////////////////////////////////////
 
 intrinsic IsAdmissibleCMType(isog::IsogenyClassFq, PHI::AlgEtQCMType) -> BoolElt
-{Returns whether the pair (delta,PHI) is admissible, where delta is the element used by the package for the duality: that is, whether the duality given by delta and the positivity given by the CM-type PHI come from the same polarization, so that PHI is the CM-type to use to test the positivity of the polarizations. The criterion is the one of Propositions 3.14 and 3.15 of the delta-note: the vector whose i-th coordinate is the product of the local signs at the non-split places of the i-th component of E must lie in the obstruction group X. If X is everything, then every CM-type is admissible and no sign is computed.}
+{Returns whether the pair (delta,PHI) is admissible, where delta is the element used by the package for the duality: that is, whether the duality given by delta and the positivity given by the CM-type PHI come from the same polarization, so that PHI is the CM-type to use to test the positivity of the polarizations. The criterion is the one of Theorem 4.2 and Propositions 3.14 and 3.15 of the delta-note: the vector ob(delta,PHI) must lie in the obstruction group X. The i-th coordinate of ob(delta,PHI) is the product of the local signs at the non-split places of the i-th component of E, multiplied by (-1)^k, where k is the number of conjugate pairs of embeddings of that component, all inducing split places, which have to be exchanged to make PHI satisfy the Shimura-Taniyama condition (k=0 if PHI satisfies it). If X is everything, then every CM-type is admissible and no sign is computed.}
     X:=ObstructionGroup(isog);
     if Dimension(X) eq Degree(X) then
         return true; // every pair is admissible: Corollary 3.9 of the delta-note
     end if;
-    return obstruction_vector(isog,local_signs(isog,PHI)) in X;
+    // the local signs, which see only the embeddings inducing non-split places, and the parity of the pairs
+    // at the split places on which PHI fails the Shimura-Taniyama condition (THE VERDICT, top of the file)
+    return obstruction_vector(isog,local_signs(isog,PHI))+split_parity_vector(isog,PHI) in X;
 end intrinsic;
 
 intrinsic AdmissibleCMType(isog::IsogenyClassFq) -> AlgEtQCMType
@@ -555,27 +636,18 @@ intrinsic AdmissibleCMType(isog::IsogenyClassFq) -> AlgEtQCMType
 end intrinsic;
 
 intrinsic AllAdmissibleCMTypes(isog::IsogenyClassFq) -> SeqEnum[AlgEtQCMType]
-{Returns all the CM-types PHI such that the pair (delta,PHI) is admissible, where delta is the element used by the package for the duality. The local signs are computed for one CM-type only: the signs of any other one follow from Proposition 4.7 of the delta-note, by which the sign at nu is multiplied by (-1)^k, where k is the number of conjugate pairs of embeddings inducing nu on which the two CM-types differ.}
+{Returns all the CM-types PHI such that the pair (delta,PHI) is admissible, where delta is the element used by the package for the duality. The local signs are computed only for the CM-type PHI0 returned by AdmissibleCMType: by Theorem 4.2 of the delta-note, since (delta,PHI0) is admissible, a CM-type PHI is admissible if and only if the vector whose i-th coordinate is the number of conjugate pairs of embeddings of the i-th component of E on which PHI and PHI0 differ, modulo 2, lies in the obstruction group X. All the pairs are counted, also those inducing split places. There are 2^(g-t)*#X admissible CM-types (Corollary 4.8), where g is the dimension and t is the number of components of E.}
     PHIs:=AllCMTypes(isog);
     X:=ObstructionGroup(isog);
     if Dimension(X) eq Degree(X) then
         return PHIs; // every pair is admissible
     end if;
     vprint AdmissibleCMType : "AllAdmissibleCMTypes : start";
-    nus,place:=pAdicEmbeddingsData(isog);
-    ns:=non_split_places(isog);
-    PHI0:=AdmissibleCMType(isog);
-    ks0:=[ IndexOfHomToC(isog,hh) : hh in Homs(PHI0) ];
-    signs0:=local_signs(isog,PHI0);
-    output:=[];
-    for PHI in PHIs do
-        ks:=[ IndexOfHomToC(isog,hh) : hh in Homs(PHI) ];
-        signs:=[ IsEven(#[ k : k in ks | place[k] eq Index(nus,ns[j]) and not k in ks0 ]) select signs0[j]
-                 else -signs0[j] : j in [1..#ns] ];
-        if obstruction_vector(isog,signs) in X then
-            Append(~output,PHI);
-        end if;
-    end for;
+    PHI0:=AdmissibleCMType(isog); // (delta,PHI0) is admissible: ob(delta,PHI0)=0
+    output:=[ PHI : PHI in PHIs | type_change_vector(isog,PHI,PHI0) in X ];
+    // Corollary 4.8 of the delta-note: 2^(g-t)*#X admissible CM-types, with g=#PHI0 and t=Degree(X)
+    g:=#Homs(PHI0);
+    assert #PHIs eq 2^g and #output eq 2^(g-Degree(X)+Dimension(X));
     vprintf AdmissibleCMType : "AllAdmissibleCMTypes : end, %o of the %o CM-types are admissible\n",#output,#PHIs;
     return output;
 end intrinsic;
@@ -596,7 +668,8 @@ end intrinsic;
     // For each Weil polynomial, the set of the CM-types for which the product of the local signs over the
     // places which are not split is 1. For the first three classes this is exactly the set of the CM-types
     // which give the expected number of principal polarizations; for the last two the latter is larger,
-    // because so is the obstruction group X.
+    // because so is the obstruction group X. None of these classes has a split place above p, so every
+    // CM-type satisfies the Shimura-Taniyama condition and the product of the signs is the whole obstruction.
     //  x^4+3*x^2+9              : one inert place over F_3
     //  x^4+3*x^3+6*x^2+9*x+9    : two ramified places over F_3
     //  x^4-3*x^2+9              : two ramified places over F_3
@@ -643,16 +716,22 @@ end intrinsic;
     // which is the set of those for which the obstruction lies in X. The first three classes are the ones
     // above, where X is trivial or the diagonal, so that admissibility is the condition that the product
     // of the signs is 1; in the fourth one X is everything, so that every CM-type is admissible, which is
-    // also the case for the last one, irreducible with g=3 odd (Corollary 3.9(1) of the delta-note).
+    // also the case for the fifth one, irreducible with g=3 odd (Corollary 3.9(1) of the delta-note).
+    // The last one, x^6+343=(x^2+7)*(x^4-7*x^2+49) over F_7, has a split place: X is spanned by (1,0), the
+    // only non-split place above 7 is the one of the first factor, and the two places of the second factor
+    // above 7 are conjugate, of slope 1/2. So a CM-type is admissible if and only if its restriction to the
+    // second factor satisfies the Shimura-Taniyama condition: 4 of the 8 CM-types, the ones which give the
+    // expected number of principal polarizations, while the product of the local signs alone accepts all 8
+    // (THE VERDICT 2), at the top of the file).
     data:=[ <x^4+3*x^2+9,[2,3]>, <x^4+3*x^3+6*x^2+9*x+9,[2,3]>, <x^4+9*x^2+81,[1,4]>,
-            <x^4+3*x^3+18*x^2+27*x+81,[1,2,3,4]>, <x^6-x^5+15*x^3-25*x+125,[1..8]> ];
+            <x^4+3*x^3+18*x^2+27*x+81,[1,2,3,4]>, <x^6-x^5+15*x^3-25*x+125,[1..8]>, <x^6+343,[1,4,5,8]> ];
     for d in data do
         isog:=IsogenyClass(d[1]);
         PHIs:=AllCMTypes(isog);
         adm:=AllAdmissibleCMTypes(isog);
         assert [ i : i in [1..#PHIs] | exists{ PH : PH in adm | PH eq PHIs[i] } ] eq d[2];
-        // the predicate, which computes the signs of each CM-type, must agree with the list, which
-        // computes them for one CM-type only and uses the flip rule for the others
+        // the predicate, which computes the signs and the split parity of each CM-type, must agree with the
+        // list, which computes the signs of one CM-type only and compares every CM-type with it
         assert [ i : i in [1..#PHIs] | IsAdmissibleCMType(isog,PHIs[i]) ] eq d[2];
         // the CM-type returned by AdmissibleCMType is admissible and satisfies the Shimura-Taniyama condition
         PHI:=AdmissibleCMType(isog);
