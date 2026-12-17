@@ -24,6 +24,7 @@
 
 declare verbose AlphaWTypeAtPlace,3;
 declare verbose AlphaDualAtNonConjStablePlace,3;
+declare verbose AlphaDualAtConjStablePlaceRhoId,3;
 
 declare attributes IsogenyClassFq : AlphaWType,
                                     AlphaDualAtNonConjStablePlace,
@@ -306,6 +307,329 @@ intrinsic AlphaDualAtNonConjStablePlace(isog::IsogenyClassFq,nu::AlgEtQIdl,m::Rn
     return alpha_nu,q_alpha_nu;
 end intrinsic;
 
+rho_id_from_scratch:=function(isog,nu,m)
+// Input: a conjugate stable place nu of the DeligneAlgebra such that the CM-involution fixes the places of A
+//        above nu, and a positive integer m.
+// Output: alpha_nu, delta_inv_nu and delta1_inv, computed with the construction of the Computational Appendix:
+//        alpha_nu is of W-type, (1,...,1,u_nu), modulo PPs[i]^(e_nu*(m+g_nu)), delta_inv_nu=delta_nu^-1 satisfies
+//        Property (*) and bar(delta_nu)=delta_nu modulo PPs[i]^(e_nu*m), and delta1_inv is the solution D of
+//        D/tau(D)=u_nu*bar(u_nu)/p^g_nu, bar(D)=D, correct at the last place PPs[g_nu] only (tau=sigma^g_nu).
+// The elements u_nu and D are preimages under homomorphisms of finite groups, hence determined only up to a
+// kernel, and the preimage returned depends on m: see AlphaDualAtConjStablePlaceRhoId, which calls this function
+// at a fixed precision only.
+    _,_,_,_,A,pi_A,_,Delta_map:=DieudonneAlgebraCommEndAlg(isog);
+    bar_onA:=BarOnDieudonneAlgebra(isog);
+    p:=CharacteristicFiniteField(isog);
+    q:=FiniteField(isog);
+    a:=Ilog(p,q);
+    OA:=MaximalOrder(A);
+    PPs_nu:=PlacesOfDieudonneAlgebraSortedBySigmaAbovePlaceOfQF(isog,nu);
+    f_nu:=InertiaDegree(nu);
+    g_nu:=GCD(a,f_nu); //q=p^a
+    assert #PPs_nu eq g_nu;
+    e_nu:=RamificationIndex(nu);
+
+    // In the construction of delta_nu, we need to divide by p^g_nu. 
+    // We increase the precision accordingly.
+    m2:=m+g_nu;
+    OA_mod_I,qOA_mod_I,sigma:=SigmaOnQuotientOfOA(isog,p^m2*OA);
+
+    Rs_nu:=[];
+    rs_nu:=<>;
+    Us_nu:=[];
+    us_nu:=<>;
+    PPs_nu_m2:=[];
+    for PP in PPs_nu do
+        PP_m2:=PP^(e_nu*m2);
+        Append(~PPs_nu_m2,PP_m2);
+        R,r:=ResidueRing(OA,PP_m2);
+        U,u:=ResidueRingUnits(OA,PP_m2);
+        Append(~Rs_nu,R);
+        Append(~rs_nu,r);
+        Append(~Us_nu,U);
+        Append(~us_nu,u);
+    end for;
+    PPs_nu_m2_prod:=&*PPs_nu_m2;
+
+    Q,embs,projs:=DirectSum(Rs_nu);
+    pr:=map<Algebra(OA) -> Q | x:->&+[embs[i](rs_nu[i](x)) : i in [1..g_nu]], 
+                               y:->CRT(PPs_nu_m2,[projs[i](y)@@rs_nu[i] : i in [1..g_nu]])>;
+    pi_Q:=pr(pi_A);
+    assert forall{x:x in Generators(Q)|pr(x@@pr) eq x};
+
+    U,U_embs,U_projs:=DirectSum(Us_nu);
+    U_pr:=map<Algebra(OA) -> U | x:->&+[U_embs[i](x@@us_nu[i]) : i in [1..g_nu]], 
+                                 y:->CRT(PPs_nu_m2,[(U_projs[i](y))@us_nu[i] : i in [1..g_nu]])>;
+    sigma_U:=hom<U->U | [U.i@@U_pr@qOA_mod_I@sigma@@qOA_mod_I@U_pr : i in [1..Ngens(U)]]>; 
+    assert forall{ x : x in Generators(U) | U_pr(x@@U_pr) eq x};
+
+    image_phi:=function(gamma)
+        // gamma in US_nu[gnu] = (OA/PP_{nu,gnu}^m)^*
+        // phi does the following two steps
+        // 1) gamma :-> beta = (1,...,1,gamma) in U = \prod_i US_nu[i] = OA/\prod_i PP_{nu,i}^m
+        // 2) beta :-> beta*beta^sigma_Q*...*beta^(sigma_Q^(a-1)) in U
+        beta:=&+[i lt g_nu select U_embs[i](Zero(Us_nu[i])) else U_embs[i](gamma):i in [1..g_nu]];
+        // Action of the Frobenius on U
+        img:=(&+[ i eq 1 select beta else sigma_U(Self(i-1)) : i in [1..a] ]); //in U
+        assert sigma_U(img) eq img;
+        return img;
+    end function;
+    phi:=hom<Us_nu[g_nu]->U | [ image_phi(Us_nu[g_nu].i) : i in [1..Ngens(Us_nu[g_nu])]] >;
+    
+    t_nu:=UniformizersInQFAt_p(isog,[nu])[1]; // in E
+    E:=DeligneAlgebra(isog);
+    pi:=PrimitiveElement(E);
+    val_nu:=Valuation(pi,nu); // in E
+    w_nu:=integral_approx(pi,t_nu^val_nu,Dimension(E)*(m2+a),[nu]);
+    wU:=U_pr(Delta_map(w_nu)); // in E->A->U
+    gamma0:=wU@@phi; // in Us[g_nu], the last component of U
+    gamma_A:=(&+[i lt g_nu select 
+                            U_embs[i](One(A)@@us_nu[i]) else 
+                            U_embs[i](gamma0) : i in [1..g_nu]])@@U_pr; // in A
+    u0:=Delta_map(t_nu^(Integers()!(val_nu*g_nu/a)));
+    beta_A:=(&+[i lt g_nu select 
+                            embs[i](rs_nu[i](One(A))) else 
+                            embs[i](rs_nu[i](u0)) : i in [1..g_nu]])@@pr; 
+    alpha_nu:=gamma_A*beta_A;
+    // it is desirable that alpha_nu is not a zero divisor of A
+    while IsZeroDivisor(alpha_nu) do
+        alpha_nu+:=Random(PPs_nu_m2_prod);
+    end while;
+    // Check that alpha_nu of W-type: 1 in all components but the last one, and with sigma-norm = pi_nu
+    assert forall{i:i in [1..g_nu-1]|alpha_nu-1 in PPs_nu_m2[i]};
+    assert forall{i:i in [1..g_nu]|X-pi_A in PPs_nu_m2[i]} where X:=&*[alpha_nu@qOA_mod_I@(sigma^i)@@qOA_mod_I:i in [0..a-1]];
+
+    // We want to compute delta_inv_nu:=delta_nu^-1, where
+    //     delta_nu=delta_1*(1,1/p,...,1/p^(g_nu-1))
+    // with delta_1 totally real satisfying 
+    //     tau(delta_1)/delta_1 = u_nu*bar(u_nu)/p^g_nu.
+    // So, we get 
+    //     delta_inv_nu=delta_inv_1*(1,p,...,p^(g-1))
+    // with delta_inv_1 totally real satisfying
+    //     delta_inv_1/tau(delta_inv_1) = u_nu*bar(u_nu)/p^g_nu.
+    // Here delta_inv_1 is computed in the residue ring at the last place PPs[g_nu] only, and the
+    // component of delta_inv_nu at PPs[i] is sigma^(g_nu-i) of it, times p^(i-1): the places are sorted so
+    // that sigma(PPs[i+1])=PPs[i], hence the component of sigma(x) at PPs[i] is determined by the one of x
+    // at PPs[i+1], and Property (*), alpha*bar(alpha)*sigma(delta_inv)=p*delta_inv, reads
+    //     sigma(delta_inv)_i = p*delta_inv_i                         for i<g_nu (alpha is 1 there),
+    //     u_nu*bar(u_nu)*sigma(delta_inv)_g_nu = p*delta_inv_g_nu,
+    // which holds exactly when delta_inv_i=sigma^(g_nu-i)(delta_inv_1)*p^(i-1) and delta_inv_1 is as above.
+    pg_nu:=A!(p^g_nu);
+    a_div_g_nu:=Integers()!(a/g_nu);
+    U:=&*[alpha_nu@qOA_mod_I@(sigma^i)@@qOA_mod_I:i in [0..g_nu-1]]; // = (u_nu,...,u_nu) in A
+    bU:=bar_onA(U);
+    pA:=PlacesAboveRationalPrime(A,p);
+    UbU:=U*bU;
+    UU:=integral_approx(UbU,pg_nu,Dimension(A)*(m+g_nu),PlacesOfDieudonneAlgebraSortedBySigmaAbovePlaceOfQF(isog,nu)); //FIXME the precision here is likely high enough, but maybe not optimal
+    assert U in OA;
+    assert bU in OA;
+    assert UU in OA;
+    assert Valuation(UU,P) eq 0 where P:=PlacesOfDieudonneAlgebraSortedBySigmaAbovePlaceOfQF(isog,nu)[g_nu];
+    PPs_nu_m:=[PP^(e_nu*m):PP in PlacesOfDieudonneAlgebraSortedBySigmaAbovePlaceOfQF(isog,nu)];
+    PPs_nu_m_prod:=&*(PPs_nu_m);
+    assert forall{k:k in [1..g_nu]|&*[bU@qOA_mod_I@(sigma^(g_nu*i))@@qOA_mod_I:i in [0..a_div_g_nu-1]]-(q/pi_A) in PPs_nu_m[k]};
+    assert forall{k:k in [1..g_nu]|&*[ U@qOA_mod_I@(sigma^(g_nu*i))@@qOA_mod_I:i in [0..a_div_g_nu-1] ]-pi_A in PPs_nu_m[k]};
+    assert forall{k:k in [1..g_nu]|&*[UU@qOA_mod_I@(sigma^(g_nu*i))@@qOA_mod_I:i in [0..a_div_g_nu-1]]-1 in PPs_nu_m[k]};
+    U_gnu,u_gnu:=ResidueRingUnits(OA,PPs_nu_m[g_nu]);
+    UU:=UU@@u_gnu; // in U_gnu
+
+    bar_onU_gnu_over_id:=iso<U_gnu->U_gnu|[(U_gnu.i@u_gnu@bar_onA@@u_gnu)-U_gnu.i :i in [1..Ngens(U_gnu)]]>;
+    U_gnu_TP:=Kernel(bar_onU_gnu_over_id);
+    // tau = sigma^g_nu
+    tau:=iso<U_gnu->U_gnu|[U_gnu.i@u_gnu@qOA_mod_I@(sigma^g_nu)@@qOA_mod_I@@u_gnu :i in [1..Ngens(U_gnu)]]>;
+    assert forall{i:i in [1..Ngens(U_gnu)]|(tau^(a_div_g_nu))(U_gnu.i) eq U_gnu.i};
+    // tau/id only on U_gnu_TP
+    id_over_tau:=hom<U_gnu_TP->U_gnu_TP|[U_gnu_TP.i-U_gnu_TP!((U_gnu_TP.i@tau)) :i in [1..Ngens(U_gnu_TP)]]>;
+    assert &+[UU@(tau^i) :i in [0..(a_div_g_nu)-1]] eq Zero(U_gnu); // N_{LE_nu/E_nu} = 1
+    delta1_inv:=((U_gnu_TP!UU)@@id_over_tau)@u_gnu; //in A, correct at PPs[g_nu] only
+    // The component at PPs[i] is sigma^(g_nu-i)(delta1_inv)*p^(i-1), see the comment above. The residues
+    // of the lift delta1_inv at the other places PPs[i] are arbitrary, so using delta1_inv itself there can
+    // break Property (*) when g_nu>=2: it does for x^4+8*x^3+64*x^2+512*x+4096 over F_64 (see the tests).
+    // The precision m2 of sigma exceeds m, and sigma^(g_nu-i) maps PPs[g_nu]^(e_nu*m) onto PPs[i]^(e_nu*m).
+    delta_inv_nu:=CRT(PPs_nu_m,[ (i eq g_nu select delta1_inv else
+                                  delta1_inv@qOA_mod_I@(sigma^(g_nu-i))@@qOA_mod_I)*p^(i-1) : i in [1..g_nu]]);
+    while IsZeroDivisor(delta_inv_nu) do
+        delta_inv_nu+:=Random(PPs_nu_m_prod);
+    end while;
+    // Property (*) and bar(delta)=delta at every place above nu, modulo PPs[i]^(e_nu*m)
+    assert2 forall{ P : P in PPs_nu_m | alpha_nu*bar_onA(alpha_nu)*(delta_inv_nu@qOA_mod_I@sigma@@qOA_mod_I)
+                                        -p*delta_inv_nu in P and bar_onA(delta_inv_nu)-delta_inv_nu in P };
+    return alpha_nu,delta_inv_nu,delta1_inv;
+end function;
+
+rho_id_lift:=function(isog,nu,m,alpha_nu,D)
+// Input: nu as in rho_id_from_scratch, a positive integer m, and alpha_nu=(1,...,1,u), D as returned by
+//        rho_id_from_scratch, or by a previous call of this function, at a precision smaller than m.
+// Output: alpha_nu', delta_inv_nu' and D' at precision m, in the sense of rho_id_from_scratch, with u' congruent
+//        to u and D' to D at relative level >=1 at PPs[g_nu], that is u'/u and D'/D are in 1+PPs[g_nu].
+// The lift is the Newton iteration of the note on the lift of alpha and delta (Section 4 there). Write K for the
+// completion of A at P:=PPs[g_nu], which is an unramified extension of E_nu of degree n_nu=a/g_nu with Galois group
+// generated by tau=sigma^g_nu, and N, Tr for the norm and the trace of K/E_nu. Fix theta in L with Tr(theta)=1.
+// Then:
+//    - u':=u*(1-theta*eps) with eps:=N(u)/pi-1 satisfies N(u') in pi*(1+P^(2k)) if N(u) is in pi*(1+P^k);
+//    - D':=D*(1+z) with rho:=w*tau(D)/D-1, w:=u*bar(u)/p^g_nu, c_j:=sum_(i<=j) tau^i(rho) and
+//      z:=sum_(j<n_nu) c_j*tau^j(theta) satisfies D'/tau(D') in w*(1+P^(2k)) if D/tau(D) is in w*(1+P^k).
+// Both corrections lie in 1+P^k with k>=1, so u' and D' have the same valuations as u and D, and the same
+// residues after the divisions made by the local signs: the signs computed from the lifted elements are the ones
+// computed from the given elements (Corollary 4.5 of the note). No unit group at the new precision is computed.
+// We work modulo p^M with M:=m+a+g_nu, which suffices by Lemma 5.1 of the note.
+    L,OL,_,_,A,pi_A,_,_,_,A_as_vector_space_over_L_data:=DieudonneAlgebraCommEndAlg(isog);
+    bar_onA:=BarOnDieudonneAlgebra(isog);
+    p:=CharacteristicFiniteField(isog);
+    a:=Ilog(p,FiniteField(isog));
+    OA:=MaximalOrder(A);
+    PPs_nu:=PlacesOfDieudonneAlgebraSortedBySigmaAbovePlaceOfQF(isog,nu);
+    g_nu:=GCD(a,InertiaDegree(nu));
+    assert #PPs_nu eq g_nu;
+    n_nu:=a div g_nu;
+    e_nu:=RamificationIndex(nu);
+    P:=PPs_nu[g_nu];
+    M:=m+a+g_nu;
+    _,qOA,sigma:=SigmaOnQuotientOfOA(isog,p^M*OA);
+    sigma_g:=sigma^g_nu;
+    // red(x) is a representative of x modulo p^M, to keep the size of the elements small
+    red:=func< x | x@qOA@@qOA >;
+    tau:=func< x | x@qOA@sigma_g@@qOA >;
+    // the norm and the trace of K/E_nu, correct at P modulo P^(e_nu*M)
+    norm_tau:=function(x)
+        y:=x; t:=x;
+        for i in [1..n_nu-1] do
+            t:=tau(t);
+            y:=red(y*t);
+        end for;
+        return y;
+    end function;
+    trace_tau:=function(x)
+        y:=x; t:=x;
+        for i in [1..n_nu-1] do
+            t:=tau(t);
+            y:=y+t;
+        end for;
+        return red(y);
+    end function;
+    // The divisions are made in the completion K of A at P, computed once. The function integral_approx would
+    // do the same, but it factors the ideal generated by the divisor at each call, which is too slow when A is
+    // large: on x^4+8*x^3+64*x^2+512*x+4096 over F_64 (A of dimension 24) the lift did not finish in 28 minutes
+    // with integral_approx, and takes 1 second with the completion.
+    // About MinPrecision: the precision of K counts in powers of the uniformizer of P, not of p, so P^(e_nu*k)
+    // corresponds to the precision e_nu*k; and a quotient x/y has absolute precision MinPrecision-v_P(y).
+    // Both facts were checked in Magma on the F_27 class x^4-9*x^3+54*x^2-243*x+729, where e_nu=2: with
+    // MinPrecision 10, the valuation of 3 is 2 and 1/3 has absolute precision 8. The divisors below are pi,
+    // p^g_nu, 2 and units, whose valuations at P are at most the one of q, that is e_nu*a. So with MinPrecision
+    // e_nu*(M+a) every quotient is correct modulo P^(e_nu*M), which is the working precision. In any case, the
+    // stopping conditions of the loops below and the assertions are computed with exact arithmetic in A, so a
+    // loss of precision in K would make an assertion fail, not return wrong elements.
+    // The preimages are 0 at the places of A not above P: only the components at P matter.
+    _,mP:=Completion(P : MinPrecision:=e_nu*(M+a));
+    div_at_P:=function(x,y)
+        // an element of OA congruent at P to x/y, which is assumed to be integral at P
+        z:=(mP(x)/mP(y))@@mP;
+        assert z in OA;
+        return z;
+    end function;
+
+    // theta in L with Tr(theta)=1. If p does not divide n_nu one could take 1/n_nu, but e.g. for a=3, g_nu=1 and
+    // p=3 this is not integral. In general, the trace of K/E_nu restricted to L is the trace of L/(L meet E_nu),
+    // which is unramified, so the trace of some element x of the Z-basis of OL is a unit t at P, and we take x/t.
+    // The CM-involution is the identity on L, so bar(theta)=theta.
+    mAW:=A_as_vector_space_over_L_data[3]; // A -> L+pi*L+...+pi^(deg(h)-1)*L
+    W:=Codomain(mAW);
+    L_to_A:=func< x | (W!([L!x] cat [Zero(L) : i in [2..Dimension(W)]]))@@mAW >;
+    found:=false;
+    for x in Basis(OL) do
+        xA:=L_to_A(x);
+        t:=trace_tau(xA);
+        if not t in P then
+            theta:=div_at_P(xA,t);
+            found:=true;
+            break;
+        end if;
+    end for;
+    assert found;
+    taus_theta:=[ i eq 1 select theta else tau(Self(i-1)) : i in [1..n_nu] ];
+    assert &+taus_theta-1 in P^(e_nu*m);
+
+    // u: Newton steps until N(u)=pi modulo pi*P^(e_nu*(m+g_nu)), which implies the precision m+g_nu of alpha_nu.
+    // The valuation of pi at P is at most the one of q, that is e_nu*a, so the check is meaningful modulo p^M.
+    u:=alpha_nu; // only its component at P is used
+    // the stored elements, to check at the end that the lifted ones are congruent to them at relative level 1
+    u_s:=alpha_nu;
+    D_s:=D;
+    target_u:=P^(Valuation(pi_A,P)+e_nu*(m+g_nu));
+    done:=false;
+    for iter in [1..64] do
+        Nu:=norm_tau(u);
+        vprintf AlphaDualAtConjStablePlaceRhoId,2 : "u: iteration %o, valuation of N(u)-pi at P: %o (target %o)\n",
+                                    iter,Valuation(Nu-pi_A,P),Valuation(pi_A,P)+e_nu*(m+g_nu);
+        if Nu-pi_A in target_u then
+            done:=true;
+            break;
+        end if;
+        // u':=u*(1-theta*eps)=u-theta*u*(N(u)-pi)/pi, and u*(N(u)-pi)/pi is integral
+        y:=div_at_P(red(u*(Nu-pi_A)),pi_A);
+        u:=red(u-theta*y);
+    end for;
+    assert done;
+    // u'/u is in 1+P: same valuation and, after the divisions made by the local signs, same residues
+    assert u-u_s in P^(Valuation(u_s,P)+1);
+
+    // D: the stored D satisfies bar(D)=D only modulo the precision m_s at which it was computed. We replace it by
+    // (D+bar(D))/2, which is fixed by bar modulo p^M, and congruent to D at relative level e_nu*(m_s-1)>=1 also for
+    // p=2, because bar(D)-D is in P^(e_nu*m_s) and m_s>=3.
+    D:=red(div_at_P(D+bar_onA(D),A!2));
+    // w=u*bar(u)/p^g_nu is a unit at P
+    w:=red(div_at_P(u*bar_onA(u),A!(p^g_nu)));
+    target_D:=P^(e_nu*m);
+    done:=false;
+    for iter in [1..64] do
+        r:=red(w*tau(D))-D; // = D*rho
+        vprintf AlphaDualAtConjStablePlaceRhoId,2 : "D: iteration %o, valuation of w*tau(D)-D at P: %o (target %o)\n",
+                                    iter,Valuation(r,P),e_nu*m;
+        if r in target_D then
+            done:=true;
+            break;
+        end if;
+        rho:=div_at_P(r,D);
+        // z=sum_(j<n_nu) c_j*tau^j(theta) with c_j=sum_(i<=j) tau^i(rho), which satisfies
+        // z-tau(z)=rho-Tr(rho)*theta (Lemma 4.2 of the note)
+        c:=rho; t:=rho;
+        z:=c*taus_theta[1];
+        for j in [1..n_nu-1] do
+            t:=tau(t);
+            c:=c+t;
+            z:=z+c*taus_theta[j+1];
+        end for;
+        D:=red(D*(One(A)+z));
+    end for;
+    assert done;
+    assert bar_onA(D)-D in target_D;
+    // D'/D is in 1+P, as for u: D is a unit at P
+    assert D-D_s in P;
+
+    // alpha_nu=(1,...,1,u) and delta_inv_nu with components sigma^(g_nu-i)(D)*p^(i-1), as in rho_id_from_scratch
+    PPs_nu_m_g:=[ PP^(e_nu*(m+g_nu)) : PP in PPs_nu ];
+    alpha_nu:=CRT(PPs_nu_m_g,[ i eq g_nu select u else One(A) : i in [1..g_nu] ]);
+    while IsZeroDivisor(alpha_nu) do
+        alpha_nu+:=Random(&*PPs_nu_m_g);
+    end while;
+    assert forall{ PP : PP in PPs_nu_m_g | X-pi_A in PP }
+                            where X:=&*[ alpha_nu@qOA@(sigma^i)@@qOA : i in [0..a-1] ];
+    PPs_nu_m:=[ PP^(e_nu*m) : PP in PPs_nu ];
+    delta_inv_nu:=CRT(PPs_nu_m,[ (i eq g_nu select D else D@qOA@(sigma^(g_nu-i))@@qOA)*p^(i-1) : i in [1..g_nu] ]);
+    while IsZeroDivisor(delta_inv_nu) do
+        delta_inv_nu+:=Random(&*PPs_nu_m);
+    end while;
+    // Property (*) at P=PPs[g_nu], modulo P^(e_nu*m): there it reads u*bar(u)*tau(D)=p^g_nu*D, which holds
+    // because D=w*tau(D) modulo P^(e_nu*m) and w=u*bar(u)/p^g_nu modulo P^(e_nu*M). At the other places it
+    // follows from the components sigma^(g_nu-i)(D)*p^(i-1) (Lemma 2.1 of the note), and it is checked at
+    // assertion level 2 only, together with bar(delta)=delta, as in rho_id_from_scratch.
+    assert alpha_nu*bar_onA(alpha_nu)*(delta_inv_nu@qOA@sigma@@qOA)-p*delta_inv_nu in PPs_nu_m[g_nu];
+    // Property (*) and bar(delta)=delta at every place above nu, modulo PPs[i]^(e_nu*m)
+    assert2 forall{ PP : PP in PPs_nu_m | alpha_nu*bar_onA(alpha_nu)*(delta_inv_nu@qOA@sigma@@qOA)
+                                          -p*delta_inv_nu in PP and bar_onA(delta_inv_nu)-delta_inv_nu in PP };
+    return alpha_nu,delta_inv_nu,D;
+end function;
+
 intrinsic AlphaDualAtConjStablePlaceRhoId(isog::IsogenyClassFq,nu::AlgEtQIdl,m::RngIntElt)->AlgEtQElt,AlgEtQElt
 {Given an isogeny class isog, a conjugate stable place nu of the DeligneAlgebra such that the action of the CM-involution on the places above nu is the ideantity and a positive integer m, returns // TODO 
 // alpha_nu of W-type and delta_nu ...
@@ -314,157 +638,31 @@ intrinsic AlphaDualAtConjStablePlaceRhoId(isog::IsogenyClassFq,nu::AlgEtQIdl,m::
         isog`AlphaDualAtConjStablePlaceRhoId:=AssociativeArray();
     end if;
     nu_Hash:=myHash(nu);
+    // The cache stores <m_s,alpha_nu,delta_inv_nu,D>, where m_s is the precision of the stored elements and D is
+    // the solution of D/tau(D)=u_nu*bar(u_nu)/p^g_nu at the last place above nu (see rho_id_from_scratch).
+    // The construction of alpha_nu and delta_nu takes preimages under homomorphisms of finite groups, so the
+    // elements it returns depend on the precision, and so can the local signs computed from them, hence the
+    // admissible CM-types: e.g. for x^4-9*x^3+54*x^2-243*x+729 over F_27 the admissible CM-types are [2,3] or [1,4]
+    // depending on the precision of the first computation. Since the local signs and the dual computations ask
+    // for different precisions, the elements are computed from scratch only once, at the precision a+g_nu+2 of
+    // the local signs, whatever m is. A request at a larger precision lifts the stored elements by Newton
+    // iteration (rho_id_lift), which keeps them congruent to the stored ones, and does not change the local
+    // signs; a request at a smaller precision returns the stored elements. So all the elements returned for nu
+    // in a session give the same local signs.
     if not IsDefined(isog`AlphaDualAtConjStablePlaceRhoId,nu_Hash) then
-        _,_,_,_,A,pi_A,_,Delta_map:=DieudonneAlgebraCommEndAlg(isog);
-        bar_onA:=BarOnDieudonneAlgebra(isog);
         p:=CharacteristicFiniteField(isog);
-        q:=FiniteField(isog);
-        a:=Ilog(p,q);
-        OA:=MaximalOrder(A);
-        PPs_nu:=PlacesOfDieudonneAlgebraSortedBySigmaAbovePlaceOfQF(isog,nu);
-        f_nu:=InertiaDegree(nu);
-        g_nu:=GCD(a,f_nu); //q=p^a
-        assert #PPs_nu eq g_nu;
-        e_nu:=RamificationIndex(nu);
-
-        // In the construction of delta_nu, we need to divide by p^g_nu. 
-        // We increase the precision accordingly.
-        m2:=m+g_nu;
-        OA_mod_I,qOA_mod_I,sigma:=SigmaOnQuotientOfOA(isog,p^m2*OA);
-
-        Rs_nu:=[];
-        rs_nu:=<>;
-        Us_nu:=[];
-        us_nu:=<>;
-        PPs_nu_m2:=[];
-        for PP in PPs_nu do
-            PP_m2:=PP^(e_nu*m2);
-            Append(~PPs_nu_m2,PP_m2);
-            R,r:=ResidueRing(OA,PP_m2);
-            U,u:=ResidueRingUnits(OA,PP_m2);
-            Append(~Rs_nu,R);
-            Append(~rs_nu,r);
-            Append(~Us_nu,U);
-            Append(~us_nu,u);
-        end for;
-        PPs_nu_m2_prod:=&*PPs_nu_m2;
-
-        Q,embs,projs:=DirectSum(Rs_nu);
-        pr:=map<Algebra(OA) -> Q | x:->&+[embs[i](rs_nu[i](x)) : i in [1..g_nu]], 
-                                   y:->CRT(PPs_nu_m2,[projs[i](y)@@rs_nu[i] : i in [1..g_nu]])>;
-        pi_Q:=pr(pi_A);
-        assert forall{x:x in Generators(Q)|pr(x@@pr) eq x};
-
-        U,U_embs,U_projs:=DirectSum(Us_nu);
-        U_pr:=map<Algebra(OA) -> U | x:->&+[U_embs[i](x@@us_nu[i]) : i in [1..g_nu]], 
-                                     y:->CRT(PPs_nu_m2,[(U_projs[i](y))@us_nu[i] : i in [1..g_nu]])>;
-        sigma_U:=hom<U->U | [U.i@@U_pr@qOA_mod_I@sigma@@qOA_mod_I@U_pr : i in [1..Ngens(U)]]>; 
-        assert forall{ x : x in Generators(U) | U_pr(x@@U_pr) eq x};
-
-        image_phi:=function(gamma)
-            // gamma in US_nu[gnu] = (OA/PP_{nu,gnu}^m)^*
-            // phi does the following two steps
-            // 1) gamma :-> beta = (1,...,1,gamma) in U = \prod_i US_nu[i] = OA/\prod_i PP_{nu,i}^m
-            // 2) beta :-> beta*beta^sigma_Q*...*beta^(sigma_Q^(a-1)) in U
-            beta:=&+[i lt g_nu select U_embs[i](Zero(Us_nu[i])) else U_embs[i](gamma):i in [1..g_nu]];
-            // Action of the Frobenius on U
-            img:=(&+[ i eq 1 select beta else sigma_U(Self(i-1)) : i in [1..a] ]); //in U
-            assert sigma_U(img) eq img;
-            return img;
-        end function;
-        phi:=hom<Us_nu[g_nu]->U | [ image_phi(Us_nu[g_nu].i) : i in [1..Ngens(Us_nu[g_nu])]] >;
-        
-        t_nu:=UniformizersInQFAt_p(isog,[nu])[1]; // in E
-        E:=DeligneAlgebra(isog);
-        pi:=PrimitiveElement(E);
-        val_nu:=Valuation(pi,nu); // in E
-        w_nu:=integral_approx(pi,t_nu^val_nu,Dimension(E)*(m2+a),[nu]);
-        wU:=U_pr(Delta_map(w_nu)); // in E->A->U
-        gamma0:=wU@@phi; // in Us[g_nu], the last component of U
-        gamma_A:=(&+[i lt g_nu select 
-                                U_embs[i](One(A)@@us_nu[i]) else 
-                                U_embs[i](gamma0) : i in [1..g_nu]])@@U_pr; // in A
-        u0:=Delta_map(t_nu^(Integers()!(val_nu*g_nu/a)));
-        beta_A:=(&+[i lt g_nu select 
-                                embs[i](rs_nu[i](One(A))) else 
-                                embs[i](rs_nu[i](u0)) : i in [1..g_nu]])@@pr; 
-        alpha_nu:=gamma_A*beta_A;
-        // it is desirable that alpha_nu is not a zero divisor of A
-        while IsZeroDivisor(alpha_nu) do
-            alpha_nu+:=Random(PPs_nu_m2_prod);
-        end while;
-        // Check that alpha_nu of W-type: 1 in all components but the last one, and with sigma-norm = pi_nu
-        assert forall{i:i in [1..g_nu-1]|alpha_nu-1 in PPs_nu_m2[i]};
-        assert forall{i:i in [1..g_nu]|X-pi_A in PPs_nu_m2[i]} where X:=&*[alpha_nu@qOA_mod_I@(sigma^i)@@qOA_mod_I:i in [0..a-1]];
-
-        // We want to compute delta_inv_nu:=delta_nu^-1, where
-        //     delta_nu=delta_1*(1,1/p,...,1/p^(g_nu-1))
-        // with delta_1 totally real satisfying 
-        //     tau(delta_1)/delta_1 = u_nu*bar(u_nu)/p^g_nu.
-        // So, we get 
-        //     delta_inv_nu=delta_inv_1*(1,p,...,p^(g-1))
-        // with delta_inv_1 totally real satisfying
-        //     delta_inv_1/tau(delta_inv_1) = u_nu*bar(u_nu)/p^g_nu.
-        // Here delta_inv_1 is computed in the residue ring at the last place PPs[g_nu] only, and the
-        // component of delta_inv_nu at PPs[i] is sigma^(g_nu-i) of it, times p^(i-1): the places are sorted so
-        // that sigma(PPs[i+1])=PPs[i], hence the component of sigma(x) at PPs[i] is determined by the one of x
-        // at PPs[i+1], and Property (*), alpha*bar(alpha)*sigma(delta_inv)=p*delta_inv, reads
-        //     sigma(delta_inv)_i = p*delta_inv_i                         for i<g_nu (alpha is 1 there),
-        //     u_nu*bar(u_nu)*sigma(delta_inv)_g_nu = p*delta_inv_g_nu,
-        // which holds exactly when delta_inv_i=sigma^(g_nu-i)(delta_inv_1)*p^(i-1) and delta_inv_1 is as above.
-        pg_nu:=A!(p^g_nu);
-        a_div_g_nu:=Integers()!(a/g_nu);
-        U:=&*[alpha_nu@qOA_mod_I@(sigma^i)@@qOA_mod_I:i in [0..g_nu-1]]; // = (u_nu,...,u_nu) in A
-        bU:=bar_onA(U);
-        pA:=PlacesAboveRationalPrime(A,p);
-        UbU:=U*bU;
-        UU:=integral_approx(UbU,pg_nu,Dimension(A)*(m+g_nu),PlacesOfDieudonneAlgebraSortedBySigmaAbovePlaceOfQF(isog,nu)); //FIXME the precision here is likely high enough, but maybe not optimal
-        assert U in OA;
-        assert bU in OA;
-        assert UU in OA;
-        assert Valuation(UU,P) eq 0 where P:=PlacesOfDieudonneAlgebraSortedBySigmaAbovePlaceOfQF(isog,nu)[g_nu];
-        PPs_nu_m:=[PP^(e_nu*m):PP in PlacesOfDieudonneAlgebraSortedBySigmaAbovePlaceOfQF(isog,nu)];
-        PPs_nu_m_prod:=&*(PPs_nu_m);
-        assert forall{k:k in [1..g_nu]|&*[bU@qOA_mod_I@(sigma^(g_nu*i))@@qOA_mod_I:i in [0..a_div_g_nu-1]]-(q/pi_A) in PPs_nu_m[k]};
-        assert forall{k:k in [1..g_nu]|&*[ U@qOA_mod_I@(sigma^(g_nu*i))@@qOA_mod_I:i in [0..a_div_g_nu-1] ]-pi_A in PPs_nu_m[k]};
-        assert forall{k:k in [1..g_nu]|&*[UU@qOA_mod_I@(sigma^(g_nu*i))@@qOA_mod_I:i in [0..a_div_g_nu-1]]-1 in PPs_nu_m[k]};
-        U_gnu,u_gnu:=ResidueRingUnits(OA,PPs_nu_m[g_nu]);
-        UU:=UU@@u_gnu; // in U_gnu
-
-        bar_onU_gnu_over_id:=iso<U_gnu->U_gnu|[(U_gnu.i@u_gnu@bar_onA@@u_gnu)-U_gnu.i :i in [1..Ngens(U_gnu)]]>;
-        U_gnu_TP:=Kernel(bar_onU_gnu_over_id);
-        // tau = sigma^g_nu
-        tau:=iso<U_gnu->U_gnu|[U_gnu.i@u_gnu@qOA_mod_I@(sigma^g_nu)@@qOA_mod_I@@u_gnu :i in [1..Ngens(U_gnu)]]>;
-        assert forall{i:i in [1..Ngens(U_gnu)]|(tau^(a_div_g_nu))(U_gnu.i) eq U_gnu.i};
-        // tau/id only on U_gnu_TP
-        id_over_tau:=hom<U_gnu_TP->U_gnu_TP|[U_gnu_TP.i-U_gnu_TP!((U_gnu_TP.i@tau)) :i in [1..Ngens(U_gnu_TP)]]>;
-        assert &+[UU@(tau^i) :i in [0..(a_div_g_nu)-1]] eq Zero(U_gnu); // N_{LE_nu/E_nu} = 1
-        delta1_inv:=((U_gnu_TP!UU)@@id_over_tau)@u_gnu; //in A, correct at PPs[g_nu] only
-        // The component at PPs[i] is sigma^(g_nu-i)(delta1_inv)*p^(i-1), see the comment above. The residues
-        // of the lift delta1_inv at the other places PPs[i] are arbitrary, so using delta1_inv itself there can
-        // break Property (*) when g_nu>=2: it does for x^4+8*x^3+64*x^2+512*x+4096 over F_64 (see the tests).
-        // The precision m2 of sigma exceeds m, and sigma^(g_nu-i) maps PPs[g_nu]^(e_nu*m) onto PPs[i]^(e_nu*m).
-        delta_inv_nu:=CRT(PPs_nu_m,[ (i eq g_nu select delta1_inv else
-                                      delta1_inv@qOA_mod_I@(sigma^(g_nu-i))@@qOA_mod_I)*p^(i-1) : i in [1..g_nu]]);
-        while IsZeroDivisor(delta_inv_nu) do
-            delta_inv_nu+:=Random(PPs_nu_m_prod);
-        end while;
-        // Property (*) and bar(delta)=delta at every place above nu, modulo PPs[i]^(e_nu*m)
-        assert2 forall{ P : P in PPs_nu_m | alpha_nu*bar_onA(alpha_nu)*(delta_inv_nu@qOA_mod_I@sigma@@qOA_mod_I)
-                                            -p*delta_inv_nu in P and bar_onA(delta_inv_nu)-delta_inv_nu in P };
-        isog`AlphaDualAtConjStablePlaceRhoId[nu_Hash]:=<alpha_nu,delta_inv_nu>;
-//        delta_nu:=[delta1*p^-(i-1):i in [1..g_nu]];
-//        delta_nu:=[pg_nu*x:x in delta_nu]; // to make sure that it is in OA
-//        assert forall{x:x in delta_nu|x in OA};
-//        delta_nu:=pg_nu^-1 * CRT(PPs_nu_m,delta_nu); //in A
-//        assert delta_nu in OA;
-//        // to make sure that the lift is not a zero divisor
-//        while IsZeroDivisor(delta_nu) do
-//            delta_nu+:=Random(PPs_nu_m_prod);
-//        end while;
-//        isog`AlphaDualAtConjStablePlaceRhoId[nu_Hash]:=<alpha_nu,delta_nu>;
+        a:=Ilog(p,FiniteField(isog));
+        g_nu:=GCD(a,InertiaDegree(nu));
+        m_b:=a+g_nu+2;
+        alpha_nu,delta_inv_nu,D:=rho_id_from_scratch(isog,nu,m_b);
+        isog`AlphaDualAtConjStablePlaceRhoId[nu_Hash]:=<m_b,alpha_nu,delta_inv_nu,D>;
     end if;
-    return Explode(isog`AlphaDualAtConjStablePlaceRhoId[nu_Hash]);
+    m_s,alpha_nu,delta_inv_nu,D:=Explode(isog`AlphaDualAtConjStablePlaceRhoId[nu_Hash]);
+    if m_s lt m then
+        alpha_nu,delta_inv_nu,D:=rho_id_lift(isog,nu,m,alpha_nu,D);
+        isog`AlphaDualAtConjStablePlaceRhoId[nu_Hash]:=<m,alpha_nu,delta_inv_nu,D>;
+    end if;
+    return alpha_nu,delta_inv_nu;
 end intrinsic;
 
 intrinsic AlphaDualAtConjStablePlaceRhoNotId(isog::IsogenyClassFq,nu::AlgEtQIdl,m::RngIntElt)->AlgEtQElt
@@ -1142,5 +1340,44 @@ end intrinsic;
         assert bar_onA(delta_inv)-delta_inv in Pm;
     end for;
     printf ".";
+    // AlphaDualAtConjStablePlaceRhoId computes alpha and delta from scratch only at the precision a+g_nu+2 of the
+    // local signs, and a call at a larger precision lifts them by Newton iteration. The lifted elements satisfy
+    // the sigma-norm condition, Property (*) and bar(delta)=delta at the larger precision, and are congruent to
+    // the elements of the first call at relative level 1 at every place above nu, that is, they have the same
+    // valuations and, after the divisions made by the local signs, the same residues. A later call at the
+    // smaller precision returns the lifted elements. The classes: the one above over F_64 (p=2, g_nu=2,
+    // a/g_nu=3), and x^4-9*x^3+54*x^2-243*x+729 over F_27, with two ramified places with g_nu=1 and a/g_nu=3=p,
+    // so that the element theta of trace 1 is not 1/3, and for which the admissible CM-types depended on the
+    // precision of the first computation before 2026-12-17 (see the tests of AdmissibleCMType.m).
+    for h in [ x^4+8*x^3+64*x^2+512*x+4096, x^4-9*x^3+54*x^2-243*x+729 ] do
+        isog:=IsogenyClass(h);
+        p:=CharacteristicFiniteField(isog);
+        a:=Ilog(p,FiniteField(isog));
+        _,_,_,_,A,pi_A:=DieudonneAlgebraCommEndAlg(isog);
+        bar_onA:=BarOnDieudonneAlgebra(isog);
+        _,rho_id,_:=SortPlacesOfQFAbove_p(isog);
+        assert #rho_id gt 0;
+        for nu in rho_id do
+            g_nu:=GCD(a,InertiaDegree(nu));
+            e_nu:=RamificationIndex(nu);
+            m_b:=a+g_nu+2;
+            m:=m_b+3;
+            alpha_b,delta_inv_b:=AlphaDualAtConjStablePlaceRhoId(isog,nu,m_b);
+            alpha,delta_inv:=AlphaDualAtConjStablePlaceRhoId(isog,nu,m);
+            _,qOA,sigma:=SigmaOnQuotientOfOA(isog,p^(m+g_nu)*MaximalOrder(A));
+            Nsigma_alpha:=&*[ alpha@qOA@(sigma^i)@@qOA : i in [0..a-1] ];
+            for P in PlacesOfDieudonneAlgebraSortedBySigmaAbovePlaceOfQF(isog,nu) do
+                assert Nsigma_alpha-pi_A in P^(e_nu*(m+g_nu));
+                Pm:=P^(e_nu*m);
+                assert alpha*bar_onA(alpha)*(delta_inv@qOA@sigma@@qOA)-p*delta_inv in Pm;
+                assert bar_onA(delta_inv)-delta_inv in Pm;
+                assert alpha-alpha_b in P^(Valuation(alpha_b,P)+1);
+                assert delta_inv-delta_inv_b in P^(Valuation(delta_inv_b,P)+1);
+            end for;
+            alpha2,delta_inv2:=AlphaDualAtConjStablePlaceRhoId(isog,nu,m_b);
+            assert alpha2 eq alpha and delta_inv2 eq delta_inv;
+        end for;
+        printf ".";
+    end for;
     printf " all good!";
 */

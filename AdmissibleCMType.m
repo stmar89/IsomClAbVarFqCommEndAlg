@@ -739,6 +739,27 @@ end intrinsic;
         assert exists{ PH : PH in adm | PH eq PHI };
         printf ".";
     end for;
+    // The admissible CM-types do not depend on the precision at which alpha and delta are first asked for at
+    // the places nu=bar(nu) at which bar fixes the places of A above nu, e.g. by the computation of the dual
+    // varieties before the local signs. For x^4-9*x^3+54*x^2-243*x+729 over F_27 they were [2,3] or [1,4]
+    // before 2026-12-17, depending on that precision: AlphaDualAtConjStablePlaceRhoId now computes alpha and
+    // delta from scratch only at the precision of the local signs, and lifts them when a larger one is asked for.
+    h:=x^4-9*x^3+54*x^2-243*x+729;
+    isog:=IsogenyClass(h);
+    PHIs:=AllCMTypes(isog);
+    adm0:=[ i : i in [1..#PHIs] | exists{ PH : PH in AllAdmissibleCMTypes(isog) | PH eq PHIs[i] } ];
+    assert adm0 in {[1,4],[2,3]};
+    for M in [7,9,16] do
+        isog:=IsogenyClass(h);
+        _,rho_id,_:=SortPlacesOfQFAbove_p(isog);
+        for nu in rho_id do
+            _:=AlphaDualAtConjStablePlaceRhoId(isog,nu,M);
+        end for;
+        PHIs:=AllCMTypes(isog);
+        adm:=[ i : i in [1..#PHIs] | exists{ PH : PH in AllAdmissibleCMTypes(isog) | PH eq PHIs[i] } ];
+        assert adm eq adm0;
+        printf ".";
+    end for;
     SetAssertions(1);
     printf " all good!";
 */
