@@ -44,9 +44,14 @@
 declare verbose pAdicEmbeddings,2;
 
 declare attributes IsogenyClassFq : pAdicEmbeddingsData,
-                                    pAdicEmbeddingsGaloisData; // <S,psi>: the p-adic Galois data of h and the
+                                    pAdicEmbeddingsGaloisData; // <S,psi,G>: the p-adic Galois data of h, the
                                     // indices psi[k] of the root of h which is the image of the Frobenius
-                                    // under the k-th complex embedding; see pAdicEmbeddingValues
+                                    // under the k-th complex embedding (see pAdicEmbeddingValues), and the
+                                    // permutation group G returned by GaloisGroup together with S, acting on the
+                                    // indices i of the roots GaloisRoot(i,S). For a reducible h the installed
+                                    // Magma can return a group G larger than the Galois group (see the FIXME
+                                    // below). In every example seen so far G contained the Galois group, which
+                                    // is then the subgroup of the elements of G that are automorphisms.
 
 /////////////////////////////////////////////////////
 // Local functions
@@ -192,8 +197,10 @@ The output is stored in an attribute of the isogeny class: the identification is
         assert MinimalPolynomial(F) eq h;
 
         // 1. Galois data over Qp and over C.
-        // GaloisGroup accepts h also when it is reducible, and returns the Galois data as third output.
-        _,_,S:=GaloisGroup(h : Type:="p-Adic", Prime:=p);
+        // GaloisGroup accepts h also when it is reducible, and returns the Galois data as third output. The group
+        // G is stored as well: it must come from the same call as S, since another call can number the roots in
+        // another way.
+        G,_,S:=GaloisGroup(h : Type:="p-Adic", Prime:=p);
         _,_,T:=GaloisGroup(h : Type:="Complex");
         vprint pAdicEmbeddings : "pAdicEmbeddingsData : Galois data computed";
 
@@ -361,8 +368,8 @@ The output is stored in an attribute of the isogeny class: the identification is
         end if;
         isog`pAdicEmbeddingsData:=<nus,place,slot>;
         // the data of the identification, for pAdicEmbeddingValues: the p-adic Galois data and, for every
-        // complex embedding, the index of the p-adic root which is the image of the Frobenius
-        isog`pAdicEmbeddingsGaloisData:=<S,psi>;
+        // complex embedding, the index of the p-adic root which is the image of the Frobenius; and the group G
+        isog`pAdicEmbeddingsGaloisData:=<S,psi,G>;
         vprint pAdicEmbeddings : "pAdicEmbeddingsData : end";
     end if;
     return Explode(isog`pAdicEmbeddingsData);
@@ -456,6 +463,10 @@ end intrinsic;
         // the images of the Frobenius are roots of the Weil polynomial
         vals:=pAdicEmbeddingValues(isog,PrimitiveElement(E),30);
         assert forall{ v : v in vals | IsWeaklyZero(Evaluate(PolynomialRing(Parent(v))!h,v)) };
+        // the stored group G acts on the n roots, and its order is a multiple of the degree of the field of the
+        // roots, as it is when G contains the Galois group
+        G:=isog`pAdicEmbeddingsGaloisData[3];
+        assert Degree(G) eq n and #G mod AbsoluteDegree(Parent(vals[1])) eq 0;
         // a uniformizer at nu has positive valuation exactly at the embeddings which induce nu
         for i in [1..#nus] do
             tv:=pAdicEmbeddingValues(isog,UniformizersInQFAt_p(isog,[nus[i]])[1],30);
