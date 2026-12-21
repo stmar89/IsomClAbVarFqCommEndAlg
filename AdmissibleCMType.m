@@ -134,10 +134,15 @@
 //    because the identification of the delta-note is theta\otimes beta:->(sigma^i(theta)phi_nu(beta))_i.
 //    Hence ev_i(sigma(x))=ev_(i+1)(x) and
 //         A_nu = prod_(j<f_nu) ev_j(alpha_g),    ev_j(alpha_g) = p/ev_(j+1)(bar(alpha)),
-//    so no implementation of sigma on A is needed. The embedding lambda of L may be chosen freely, by
-//    Lemma 3 of the omega_0 note, and so may the anchor phi_nu among the two embeddings of the slot 0:
-//    replacing phi_nu by its conjugate multiplies both red(A_nu/Pi^f_nu) and the product of the rho_psi
-//    by (-1)^f_nu.
+//    so no implementation of sigma on A is needed. The embedding lambda of L may be chosen freely:
+//    replacing it by tau^t*lambda replaces (alpha,delta) by (sigma^t(alpha),sigma^t(delta)), and
+//    M:->sigma^t(M) carries admissible pairs to admissible pairs (Lemma 6 of the omega_0 note), so the
+//    verdict does not change. So may the anchor phi_nu among the e_nu embeddings of the slot 0: Prop. 4.9
+//    holds for every phi_nu in Sigma_nu, the common factor r does not depend on it, and the slots do not
+//    change. For instance, the conjugate of phi_nu lies in the slot 0 too, and replacing phi_nu by it
+//    multiplies every rho_psi by red(bar(varpi_nu)/varpi_nu)=-1; so the product of the rho_psi^(-q_nu)
+//    changes by (-1)^(e_nu*f_nu/2), and red(A_nu/Pi^f_nu)^q_nu by the same sign (for e_nu=2 both are
+//    (-1)^f_nu).
 // 3) The residues. s acts on the residues as x:->x^(1/p), so red(s^j(y))=red(y)^(p^-j) for a unit y. The
 //    value psi(varpi_nu) is not a unit, so it is split as psi(varpi_nu)=Pi_(e_nu)*x_psi with x_psi a unit:
 //    both factors have valuation 1/e_nu. Since s fixes Pi_(e_nu) (in the wild case only up to an element of
@@ -429,8 +434,8 @@ ramified_sign_data:=function(isog,prec)
         g_nu:=GCD(a,f_nu);
         q_nu:=p^f_nu;
         assert IsEven(e_nu); // E_nu/E_v^+ is ramified quadratic
-        // the anchor phi_nu: an embedding inducing nu and lying in the slot 0. The two embeddings of the
-        // slot 0 are a conjugate pair and give the same sign, so we take the first of them.
+        // the anchor phi_nu: an embedding inducing nu and lying in the slot 0. The slot 0 has e_nu
+        // embeddings, and any of them gives the same sign (top of the file), so we take the first of them.
         k0:=rep{ k : k in [1..n] | place[k] eq i and slot[k] eq 0 };
         r:=Om!Fvals[k0]; // phi_nu(F)
         // the component ii of an element of A, see the top of the file
