@@ -438,7 +438,7 @@ rho_id_from_scratch:=function(isog,nu,m)
     // tau = sigma^g_nu
     tau:=iso<U_gnu->U_gnu|[U_gnu.i@u_gnu@qOA_mod_I@(sigma^g_nu)@@qOA_mod_I@@u_gnu :i in [1..Ngens(U_gnu)]]>;
     assert forall{i:i in [1..Ngens(U_gnu)]|(tau^(a_div_g_nu))(U_gnu.i) eq U_gnu.i};
-    // tau/id only on U_gnu_TP
+    // id/tau, i.e. x -> x/tau(x) (written additively in U_gnu_TP), only on U_gnu_TP
     id_over_tau:=hom<U_gnu_TP->U_gnu_TP|[U_gnu_TP.i-U_gnu_TP!((U_gnu_TP.i@tau)) :i in [1..Ngens(U_gnu_TP)]]>;
     assert &+[UU@(tau^i) :i in [0..(a_div_g_nu)-1]] eq Zero(U_gnu); // N_{LE_nu/E_nu} = 1
     delta1_inv:=((U_gnu_TP!UU)@@id_over_tau)@u_gnu; //in A, correct at PPs[g_nu] only
