@@ -33,9 +33,12 @@
 // CM-type PHI come from the same polarization. Admissibility is decided, modulo a global group X, by finitely
 // many local signs c_v(delta) in {1,-1}, one for each place v of E^+ above p which is not split in E, and,
 // when PHI does not satisfy the Shimura-Taniyama condition, by a parity at the split places (see THE VERDICT).
-// This file computes the sign at an inert place, and at a ramified place when p is odd, with no condition
-// on the ramification index. The places of slope different from 1/2 lie above split places, where every
-// symbol is trivial, so no sign is needed on the etale and multiplicative parts.
+// This file computes the sign at an inert place, and at a ramified place by Prop. 4.9 of the delta-note
+// when p is odd, with no condition on the ramification index. At p=2 the sign at a ramified place is
+// computed by the general recipe of Section 4.4 of the delta-note, in LocalSigns.m, which can also be asked
+// for at odd p with the parameter UseGeneralRecipe of LocalSignAtRamifiedPlace and IsAdmissibleCMType.
+// The places of slope different from 1/2 lie above split places, where every symbol is trivial, so no sign
+// is needed on the etale and multiplicative parts.
 //
 // THE VERDICT. By Theorem 4.2 and Propositions 3.14 and 3.15 of the delta-note, the pair (delta,PHI) is
 // admissible if and only if a vector ob(delta,PHI) of F_2^t, with one coordinate for each component E_i of E,
@@ -151,11 +154,19 @@
 //    so no lift s has to be constructed. Each rho_psi is a root of unity of order dividing the prime-to-p
 //    part of e_nu, and the whole product is a sign, which is asserted: a strong check on the computation.
 
+import "LocalSigns.m" : general_ramified_signs;
+
 declare verbose AdmissibleCMType,2;
 
 // The data of the signs at the ramified places: <kk,base,rho>, see ramified_sign_data below. It is stored
 // for the whole isogeny class because the square root of -p must be the same at every ramified place.
 declare attributes IsogenyClassFq : RamifiedSignData;
+
+// The data of the signs at the ramified places by the general recipe of LocalSigns.m: <ram,ks0,signs0>, where
+// ram are the indices in pAdicEmbeddingsData of the ramified places, ks0 the indices in HomsToC of the
+// embeddings of the CM-type PHI0 for which the recipe is computed, and signs0[j] the sign of PHI0 at ram[j].
+// It is stored for the whole isogeny class because one omega_0 must serve every ramified place.
+declare attributes IsogenyClassFq : RamifiedSignDataGeneral;
 
 // The involution induced by the complex conjugation on the indices of HomsToC, and the output of
 // AdmissibleCMType, both populated on demand.
@@ -199,14 +210,15 @@ non_split_places:=function(isog)
     return [ nu : nu in pAdicEmbeddingsData(isog) | IsConjugateStable(nu) ];
 end function;
 
-local_signs:=function(isog,PHI)
-// Returns the sequence of the local signs of the pair (delta,PHI) at the places of non_split_places.
+local_signs:=function(isog,PHI,gen)
+// Returns the sequence of the local signs of the pair (delta,PHI) at the places of non_split_places. If gen is
+// true, the signs at the ramified places are computed by the general recipe also when p is odd.
     signs:=[];
     for nu in non_split_places(isog) do
         if is_inert(isog,nu) then
             Append(~signs,LocalSignAtInertPlace(isog,PHI,nu));
         else
-            Append(~signs,LocalSignAtRamifiedPlace(isog,PHI,nu));
+            Append(~signs,LocalSignAtRamifiedPlace(isog,PHI,nu : UseGeneralRecipe:=gen));
         end if;
     end for;
     return signs;
@@ -498,7 +510,7 @@ intrinsic LocalSignAtInertPlace(isog::IsogenyClassFq, PHI::AlgEtQCMType, nu::Alg
 {Given a CM-type PHI and a place nu of the commutative endomorphism algebra E above p which is inert over E^+, that is, fixed by the CM-involution and not ramified over E^+, returns the local sign c_v(delta), which is 1 or -1, of the pair (delta,PHI) at the place v of E^+ below nu, where delta is the element used for the duality. If PHI satisfies the Shimura-Taniyama condition, the sign is 1 at every non-split place if and only if the pair is admissible, up to the global obstruction group X; for the other CM-types see IsAdmissibleCMType. Flipping one conjugate pair of embeddings of PHI inducing nu changes the sign.
 The slots of the embeddings are the ones of pAdicEmbeddingsData, which fixes an identification of an algebraic closure of Qp with C.}
     require IsConjugateStable(nu) : "nu must be fixed by the CM-involution: at a split place every symbol is trivial";
-    require is_inert(isog,nu) : "nu must be inert over E^+: the sign at a ramified place is not implemented";
+    require is_inert(isog,nu) : "nu must be inert over E^+: at a ramified place use LocalSignAtRamifiedPlace";
     vprint AdmissibleCMType : "LocalSignAtInertPlace : start";
     p:=CharacteristicFiniteField(isog);
     a:=Ilog(p,FiniteField(isog));
@@ -548,12 +560,11 @@ end intrinsic;
 // The sign at a ramified place
 /////////////////////////////////////////////////////
 
-intrinsic LocalSignAtRamifiedPlace(isog::IsogenyClassFq, PHI::AlgEtQCMType, nu::AlgEtQIdl) -> RngIntElt
+intrinsic LocalSignAtRamifiedPlace(isog::IsogenyClassFq, PHI::AlgEtQCMType, nu::AlgEtQIdl : UseGeneralRecipe:=false) -> RngIntElt
 {Given a CM-type PHI and a place nu of the commutative endomorphism algebra E above p which is ramified over E^+, that is, fixed by the CM-involution and trivial on the residue field, returns the local sign c_v(delta), which is 1 or -1, of the pair (delta,PHI) at the place v of E^+ below nu, where delta is the element used for the duality. If PHI satisfies the Shimura-Taniyama condition, the sign is 1 at every non-split place if and only if the pair is admissible, up to the global obstruction group X; for the other CM-types see IsAdmissibleCMType. Flipping one conjugate pair of embeddings of PHI inducing nu changes the sign.
-The residue characteristic must be odd; the ramification index of nu over Qp is arbitrary, wild ramification included (delta-note Prop. 4.9).
-The slots of the embeddings are the ones of pAdicEmbeddingsData, which fixes an identification of an algebraic closure of Qp with C. The roots of -p which normalize the signs are chosen once for the whole isogeny class, so only the product of the signs over all the places is meaningful.}
+The ramification index of nu over Qp is arbitrary, wild ramification included. For odd p the sign is computed by Prop. 4.9 of the delta-note; for p=2, or if the parameter UseGeneralRecipe is true, by the general recipe of Section 4.4 of the delta-note (LocalSigns.m), which is slower. The parameter is ignored for p=2.
+The slots of the embeddings are the ones of pAdicEmbeddingsData, which fixes an identification of an algebraic closure of Qp with C. The choices which normalize the signs (the roots of -p for Prop. 4.9, the element omega_0 for the general recipe) are made once for the whole isogeny class, so only the product of the signs over all the places is meaningful, and the two recipes can give signs differing by such a common factor: they give the same admissible CM-types.}
     p:=CharacteristicFiniteField(isog);
-    require IsOdd(p) : "the residue characteristic must be odd: the case p=2 is not implemented";
     require IsConjugateStable(nu) : "nu must be fixed by the CM-involution: at a split place every symbol is trivial";
     require not is_inert(isog,nu) : "nu must be ramified over E^+: at an inert place use LocalSignAtInertPlace";
     nus,place,_:=pAdicEmbeddingsData(isog);
@@ -561,7 +572,34 @@ The slots of the embeddings are the ones of pAdicEmbeddingsData, which fixes an 
     require i ne 0 : "nu must be a place of the commutative endomorphism algebra above p";
     vprint AdmissibleCMType : "LocalSignAtRamifiedPlace : start";
 
-    // The part of the signs which does not depend on the CM-type, computed once for the whole isogeny
+    // At p=2, or if asked for, the general recipe of LocalSigns.m. It computes the signs of one CM-type PHI0 at
+    // all the ramified places at once, and Prop. 4.7 of the delta-note gives those of PHI: the sign at nu changes
+    // with each conjugate pair of embeddings inducing nu on which PHI and PHI0 differ, that is, with each embedding
+    // of PHI inducing nu which is not in PHI0. For a PHI which does not satisfy the Shimura-Taniyama condition this
+    // is the sign of a Shimura-Taniyama CM-type differing from PHI only at split places (THE VERDICT 2), at the top).
+    if p eq 2 or UseGeneralRecipe then
+        if not assigned isog`RamifiedSignDataGeneral then
+            // the precision of the p-adic roots is doubled until every check which depends on it passes
+            prec:=60;
+            repeat
+                error if prec gt 2^10*60, "the precision needed by the signs at the ramified places is too large";
+                ok,ram,ks0,signs0:=general_ramified_signs(isog,prec);
+                vprint AdmissibleCMType : "LocalSignAtRamifiedPlace : general recipe, precision",prec,
+                                          ok select "enough" else "too small";
+                prec:=2*prec;
+            until ok;
+            isog`RamifiedSignDataGeneral:=<ram,ks0,signs0>;
+        end if;
+        ram,ks0,signs0:=Explode(isog`RamifiedSignDataGeneral);
+        j:=Index(ram,i);
+        assert j ne 0;
+        ks:=[ IndexOfHomToC(isog,hh) : hh in Homs(PHI) ];
+        k:=#[ k1 : k1 in ks | place[k1] eq i and not k1 in ks0 ];
+        vprint AdmissibleCMType : "LocalSignAtRamifiedPlace : end";
+        return signs0[j]*(-1)^k;
+    end if;
+
+    // Prop. 4.9. The part of the signs which does not depend on the CM-type, computed once for the whole isogeny
     // class. The precision of the p-adic embeddings is doubled until every residue is determined, as
     // pAdicEmbeddingsData does for the precision of the complex roots.
     if not assigned isog`RamifiedSignData then
@@ -597,15 +635,16 @@ end intrinsic;
 // Admissible CM-types
 /////////////////////////////////////////////////////
 
-intrinsic IsAdmissibleCMType(isog::IsogenyClassFq, PHI::AlgEtQCMType) -> BoolElt
-{Returns whether the pair (delta,PHI) is admissible, where delta is the element used by the package for the duality: that is, whether the duality given by delta and the positivity given by the CM-type PHI come from the same polarization, so that PHI is the CM-type to use to test the positivity of the polarizations. The criterion is the one of Theorem 4.2 and Propositions 3.14 and 3.15 of the delta-note: the vector ob(delta,PHI) must lie in the obstruction group X. The i-th coordinate of ob(delta,PHI) is the product of the local signs at the non-split places of the i-th component of E, multiplied by (-1)^k, where k is the number of conjugate pairs of embeddings of that component, all inducing split places, which have to be exchanged to make PHI satisfy the Shimura-Taniyama condition (k=0 if PHI satisfies it). If X is everything, then every CM-type is admissible and no sign is computed.}
+intrinsic IsAdmissibleCMType(isog::IsogenyClassFq, PHI::AlgEtQCMType : UseGeneralRecipe:=false) -> BoolElt
+{Returns whether the pair (delta,PHI) is admissible, where delta is the element used by the package for the duality: that is, whether the duality given by delta and the positivity given by the CM-type PHI come from the same polarization, so that PHI is the CM-type to use to test the positivity of the polarizations. The criterion is the one of Theorem 4.2 and Propositions 3.14 and 3.15 of the delta-note: the vector ob(delta,PHI) must lie in the obstruction group X. The i-th coordinate of ob(delta,PHI) is the product of the local signs at the non-split places of the i-th component of E, multiplied by (-1)^k, where k is the number of conjugate pairs of embeddings of that component, all inducing split places, which have to be exchanged to make PHI satisfy the Shimura-Taniyama condition (k=0 if PHI satisfies it). If X is everything, then every CM-type is admissible and no sign is computed.
+If UseGeneralRecipe is true, the signs at the ramified places are computed by the general recipe of the delta-note also when p is odd (see LocalSignAtRamifiedPlace); the answer is the same.}
     X:=ObstructionGroup(isog);
     if Dimension(X) eq Degree(X) then
         return true; // every pair is admissible: Corollary 3.9 of the delta-note
     end if;
     // the local signs, which see only the embeddings inducing non-split places, and the parity of the pairs
     // at the split places on which PHI fails the Shimura-Taniyama condition (THE VERDICT, top of the file)
-    return obstruction_vector(isog,local_signs(isog,PHI))+split_parity_vector(isog,PHI) in X;
+    return obstruction_vector(isog,local_signs(isog,PHI,UseGeneralRecipe))+split_parity_vector(isog,PHI) in X;
 end intrinsic;
 
 intrinsic AdmissibleCMType(isog::IsogenyClassFq) -> AlgEtQCMType
@@ -620,7 +659,7 @@ intrinsic AdmissibleCMType(isog::IsogenyClassFq) -> AlgEtQCMType
             bar:=conjugate_homs(isog);
             nus,place:=pAdicEmbeddingsData(isog);
             ks:=[ IndexOfHomToC(isog,hh) : hh in Homs(PHI) ];
-            signs:=local_signs(isog,PHI);
+            signs:=local_signs(isog,PHI,false);
             ns:=non_split_places(isog);
             for j in [1..#ns] do
                 if signs[j] eq -1 then
@@ -632,7 +671,7 @@ intrinsic AdmissibleCMType(isog::IsogenyClassFq) -> AlgEtQCMType
             end for;
             PHI:=CMType([ homs[k] : k in ks ]);
             assert IsShimuraTaniyama(isog,PHI);
-            assert forall{ c : c in local_signs(isog,PHI) | c eq 1 };
+            assert forall{ c : c in local_signs(isog,PHI,false) | c eq 1 };
         end if;
         vprint AdmissibleCMType : "AdmissibleCMType : end";
         isog`AdmissibleCMType:=PHI;
@@ -703,6 +742,34 @@ end intrinsic;
            k in [1..#homs] ];
     nus,place:=pAdicEmbeddingsData(isog);
     ram,inert:=conj_stable_places(isog);
+    sign:=function(PHI,nu)
+        return nu in ram select LocalSignAtRamifiedPlace(isog,PHI,nu) else LocalSignAtInertPlace(isog,PHI,nu);
+    end function;
+    for nu in ram cat inert do
+        i:=Index(nus,nu);
+        for PHI in AllCMTypes(isog) do
+            ks:=[ IndexOfHomToC(isog,hh) : hh in Homs(PHI) ];
+            k0:=rep{ k : k in ks | place[k] eq i };
+            PHI_flip:=CMType([ homs[k eq k0 select bar[k] else k] : k in ks ]);
+            assert sign(PHI_flip,nu) eq -sign(PHI,nu);
+            assert forall{ nu2 : nu2 in ram cat inert | nu2 eq nu or sign(PHI_flip,nu2) eq sign(PHI,nu2) };
+        end for;
+        printf ".";
+    end for;
+    // The same at p=2, where the sign at a ramified place is computed by the general recipe of LocalSigns.m, on a
+    // class of abelian threefolds over F_2 with one ramified and one inert place. At the ramified place this is
+    // only a check of the bookkeeping, since the sign of PHI is derived from the one of a fixed CM-type by
+    // Prop. 4.7; the recipe itself is tested in LocalSigns.m.
+    isog:=IsogenyClass(x^6-4*x^5+8*x^4-12*x^3+16*x^2-16*x+8);
+    E:=DeligneAlgebra(isog);
+    F:=PrimitiveElement(E);
+    homs:=HomsToC(E);
+    eps:=10^(-Precision(Codomain(homs[1])) div 2);
+    bar:=[ rep{ k2 : k2 in [1..#homs] | Abs(ComplexConjugate(homs[k](F))-homs[k2](F)) lt eps } :
+           k in [1..#homs] ];
+    nus,place:=pAdicEmbeddingsData(isog);
+    ram,inert:=conj_stable_places(isog);
+    assert #ram eq 1 and #inert eq 1;
     sign:=function(PHI,nu)
         return nu in ram select LocalSignAtRamifiedPlace(isog,PHI,nu) else LocalSignAtInertPlace(isog,PHI,nu);
     end function;

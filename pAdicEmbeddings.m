@@ -51,7 +51,8 @@ declare attributes IsogenyClassFq : pAdicEmbeddingsData,
                                     // indices i of the roots GaloisRoot(i,S). For a reducible h the installed
                                     // Magma can return a group G larger than the Galois group (see the FIXME
                                     // below). In every example seen so far G contained the Galois group, which
-                                    // is then the subgroup of the elements of G that are automorphisms.
+                                    // is then the subgroup of the elements of G that are automorphisms: the
+                                    // local function galois_data_K computes it by the theta test.
 
 /////////////////////////////////////////////////////
 // Local functions
@@ -94,6 +95,9 @@ end function;
 // by the two lines
 //      c:=GaloisGroupConjugation(S,T);
 //      m:=[ i^(c^-1) : i in [1..n] ];
+// The group G stored in pAdicEmbeddingsGaloisData comes from the same call to GaloisGroup, so it can be too large
+// as well. The local function galois_data_K (at the end of this file) removes the permutations of G which are not
+// automorphisms by the theta test; once the bug is fixed the test keeps the whole of G, so it can stay as it is.
 
 galois_group_is_fixed:=function()
 // Whether the installed Magma computes the Galois group of a reducible polynomial correctly: see the FIXME
@@ -433,6 +437,150 @@ intrinsic SlotCounts(isog::IsogenyClassFq, PHI::AlgEtQCMType, nu::AlgEtQIdl) -> 
     ks:=[ IndexOfHomToC(isog,hh) : hh in Homs(PHI) ];
     return [ #[ k : k in ks | place[k] eq i and slot[k] eq j ] : j in [0..f-1] ];
 end intrinsic;
+
+/////////////////////////////////////////////////////
+// The Galois group of the field of the p-adic roots
+/////////////////////////////////////////////////////
+// Used by the local sign at a ramified place (LocalSigns.m). Let K be the field of the p-adic roots r_1,...,r_n of
+// h stored in pAdicEmbeddingsGaloisData, that is, the splitting field of h over Qp, with ramification index e_K,
+// inertia degree f_K and maximal unramified subfield K^ur. For g in its Galois group G_K, the automorphism s_g of
+// K maps r_i to r_(i^g). The local sign needs G_K, the Frobenius exponent of each s_g on K^ur, and s_g applied to
+// elements of K which are not roots.
+// - Applying s_g. Fix a primitive linear form theta=sum c_i*r_i. An element y of K is written as a polynomial
+//   P_y(theta) with coefficients in Qp, and then s_g(y)=P_y(s_g(theta)) with s_g(theta)=sum c_i*r_(i^g). The
+//   coordinates of P_y are computed exactly: the integral coordinates of y and of the powers of theta over Qp are
+//   truncated to integers, and the linear system is solved over Q. This is correct as long as the precision is
+//   large compared with the denominators, which the test below checks.
+// - The group. The group G stored by pAdicEmbeddingsData can be larger than G_K when h is reducible (the FIXME
+//   above). Its elements that are automorphisms are found by the theta test: g is an automorphism if and only if
+//   r_(i^g)=P_(r_i)(s_g(theta)) for every i. Numerically, G_K is the set of the [K:Qp] elements of G with the
+//   largest values of min_i v(r_(i^g)-P_(r_i)(s_g(theta))), which must be separated from the values of the other
+//   elements by a clear gap. On the 91 classes over F_2 tested, G was larger than G_K in 84 of them.
+// - The Frobenius exponents. If zeta is a lift of a generator of the residue field k_K of K, then s_g restricts to
+//   sigma_hat^j on K^ur, where sigma_hat=tau^-1 is the geometric Frobenius, for the unique j modulo f_K with
+//   red(s_g(zeta))^(p^j)=red(zeta). The inertia group I_K consists of the g with j=0.
+
+flat:=function(y)
+// The coordinates of the element y of a tower of p-adic fields over the prime field Qp.
+    if Parent(y) cmpeq PrimeField(Parent(y)) then
+        return [y];
+    end if;
+    return &cat[ $$(z) : z in Eltseq(y) ];
+end function;
+
+to_Z:=function(y)
+// The coordinates of flat(y), for an integral element y of a tower of p-adic fields, as integers: each one is
+// truncated to its precision.
+    Zp:=RingOfIntegers(PrimeField(Parent(y)));
+    return [ Integers()!(Zp!c) : c in flat(y) ];
+end function;
+
+as_poly_in_theta:=function(K,M,y)
+// The coefficients of the polynomial P_y with y=P_y(theta), where y is an integral element of the p-adic field K and
+// M is the matrix whose rows are to_Z(theta^k) for k in [0..[K:Qp]-1], as returned by galois_data_K. See the
+// comments above.
+    return [ K!c : c in Eltseq(Solution(M,Vector(Rationals(),to_Z(y)))) ];
+end function;
+
+eval_poly_in_theta:=function(P,t)
+// The value P(t) of the polynomial with coefficients P at t, with P[1] the constant term.
+    return &+[ P[k]*t^(k-1) : k in [1..#P] ];
+end function;
+
+galois_data_K:=function(isog,prec)
+// Computes the Galois data of the field K of the p-adic roots of the Weil polynomial, taken at precision prec, as
+// explained above. Returns ok, which is false if the precision is not enough to determine them, and the tuple
+//      <K,r,M,GK,sthK,jg,IK,tol>
+// where:
+// - r is the sequence of the roots, in K, numbered as the GaloisData S stored by pAdicEmbeddingsData;
+// - M is the matrix of as_poly_in_theta;
+// - GK is the sequence of the elements of G_K, as permutations of the indices of r, and sthK[l]=s_g(theta) for
+//   g=GK[l];
+// - jg[l] in [0..f_K-1] is the Frobenius exponent of GK[l], and IK is the sequence of the indices l of the elements
+//   of the inertia group;
+// - tol is half of the smallest value of the theta test kept in G_K: two elements of K whose difference has
+//   valuation at least tol plus the valuation of one of them are regarded as equal.
+// The checks which can fail because the precision is too small make the function return false: the rank of the
+// system for the coordinates in theta, the gap of the theta test, and the residues of the s_g(zeta).
+// The linear form theta is chosen deterministically: the first c>=2 such that theta=sum c^(i-1)*r_i is
+// primitive. Any primitive theta gives the same G_K and the same automorphisms s_g.
+    _:=pAdicEmbeddingsData(isog); // fixes the identification, if it has not been fixed yet
+    S,psi,G:=Explode(isog`pAdicEmbeddingsGaloisData);
+    p:=CharacteristicFiniteField(isog);
+    E:=Algebra(ZFVOrder(isog));
+    F:=PrimitiveElement(E);
+    n:=AbsoluteDimension(E);
+    r:=[ GaloisRoot(i,S : Prec:=prec) : i in [1..n] ];
+    K:=FieldOfFractions(Parent(r[1]));
+    r:=[ K!y : y in r ];
+    // the roots are the ones of pAdicEmbeddingValues: phi_k(F)=r_(psi(k))
+    Fvals:=[ K!y : y in pAdicEmbeddingValues(isog,F,prec) ];
+    assert forall{ k : k in [1..n] | IsWeaklyZero(Fvals[k]-r[psi[k]]) };
+    deg:=AbsoluteDegree(K);
+    fK:=AbsoluteInertiaDegree(K);
+    eK:=deg div fK;
+    OK:=RingOfIntegers(K);
+    kK,redK:=ResidueClassField(OK);
+    lin:=func< cs, rr | &+[ cs[i]*rr[i] : i in [1..n] ] >;
+    act:=func< g, rr | [ rr[i^g] : i in [1..n] ] >;
+
+    // theta: the rank of the truncated system can be too small only if theta is not primitive or if the precision
+    // is too small, so a few values of c are tried before concluding that the precision is too small
+    found:=false;
+    for c in [2..2+2*n] do
+        cth:=[ c^(i-1) : i in [1..n] ];
+        theta:=lin(cth,r);
+        M:=Matrix(Rationals(),[ to_Z(theta^k) : k in [0..deg-1] ]);
+        if Rank(M) eq deg then
+            found:=true;
+            break;
+        end if;
+    end for;
+    if not found then
+        return false,<>;
+    end if;
+
+    // the theta test on every element of G
+    Pr:=[ as_poly_in_theta(K,M,y) : y in r ];
+    Gl:=[ g : g in G ];
+    sth:=[ lin(cth,act(g,r)) : g in Gl ]; // s_g(theta)
+    gv:=[ Min([ Valuation(eval_poly_in_theta(Pr[i],sth[l])-r[i^Gl[l]]) : i in [1..n] ]) : l in [1..#Gl] ];
+    sv:=Reverse(Sort(gv));
+    keep:=[ l : l in [1..#Gl] | gv[l] ge sv[deg] ];
+    // the deg largest values must be separated from the others by a clear gap
+    if #keep ne deg or not (#sv eq deg or sv[deg] gt 2*sv[deg+1]) then
+        return false,<>;
+    end if;
+    GK:=[ Gl[l] : l in keep ];
+    sthK:=[ sth[l] : l in keep ];
+    assert Id(G) in GK and forall{ <x,y> : x,y in GK | x*y in GK };
+    tol:=sv[deg] div 2;
+
+    // the Frobenius exponents: s_g=sigma_hat^j on K^ur iff red(s_g(zeta))^(p^j)=red(zeta). The value of P_zeta
+    // at s_g(theta) is only known up to the error of the coordinates of P_zeta, so at a low precision its residue
+    // can be undetermined or wrong: then the precision is reported as too small.
+    zeta:=K!(PrimitiveElement(kK) @@ redK);
+    Pz:=as_poly_in_theta(K,M,zeta);
+    z0:=redK(OK!zeta);
+    jg:=[];
+    for l in [1..deg] do
+        sz:=eval_poly_in_theta(Pz,sthK[l]); // s_g(zeta)
+        if Valuation(sz) ne 0 or AbsolutePrecision(sz) lt 1 then
+            return false,<>;
+        end if;
+        zl:=redK(OK!sz);
+        js:=[ j : j in [0..fK-1] | zl^(p^j) eq z0 ];
+        if #js ne 1 then
+            return false,<>;
+        end if;
+        Append(~jg,js[1]);
+    end for;
+    IK:=[ l : l in [1..deg] | jg[l] eq 0 ]; // the inertia group
+    if #IK ne eK then
+        return false,<>;
+    end if;
+    return true,<K,r,M,GK,sthK,jg,IK,tol>;
+end function;
 
 /* TESTS
 

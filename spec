@@ -5,6 +5,7 @@ CreationAbVarFq.m
 PrimesIsog.m
 pAdicEmbeddings.m
 AdmissibleCMType.m
+LocalSigns.m
 ObstructionGroup.m
 DieudonneModules.m
 BarOnA.m
