@@ -75,9 +75,18 @@
 //
 // THE NUMBERING. We use the arithmetic Frobenius tau, as everywhere in the package, while the formula above
 // is stated for sigma=tau^-1. Two changes are needed.
-// 1) The formula is applied to alpha_g=p/tau^-1(bar(alpha)) instead of alpha: the conjugate-linear map
-//    x:->bar(x) turns our model into the one of the formula, with the same delta and with the CM-type
-//    replaced by its conjugate, which does not change admissibility.
+// 1) The formula is applied to alpha_g=p/tau^-1(bar(alpha)) instead of alpha, and to the CM-type PHI itself.
+//    The conjugate-linear map x:->bar(x) turns our model into the one of the delta-note with coefficient
+//    alpha_g, which satisfies alpha_g*sigma(alpha_g)*...*sigma^(a-1)(alpha_g)=pi, with the same delta, and
+//    with PHI replaced by its conjugate bar(PHI) (Remark 4.3 of the delta-note, read backwards). So (delta,PHI)
+//    is right for us if and only if (delta,bar(PHI)) is admissible for alpha_g, that is, by Prop. 3.6(c),
+//    if and only if (delta,PHI) is admissible for alpha_g. The formulas hold only for CM-types satisfying the
+//    Shimura-Taniyama condition for pi, |PHI cap Sigma_nu|=s(nu)*n_nu, and bar(PHI) satisfies it only when
+//    every slope is 1/2: so they are applied to PHI, not to bar(PHI). (Applying them to bar(PHI) gives the
+//    signs of a CM-type differing from PHI on every conjugate pair of the non-split places: by Prop. 4.7 the
+//    vector of the obstructions is then off by the vector whose i-th coordinate is the sum of the degrees
+//    [E_v^+:Qp] over the non-split places v of E_i^+, which is congruent modulo X to the same sum over the
+//    split places, and which need not lie in X.)
 // 2) The components are numbered in the opposite order. In the formula the numbering i satisfies
 //    sigma(x)_i=x_(i+1), that is tau(x)_i=tau(x_(i-1)); the places of A returned by
 //    PlacesOfDieudonneAlgebraSortedBySigmaAbovePlaceOfQF are PPs[k]=tau^(g_nu-k)(PP0), so with the 0-based
@@ -90,18 +99,22 @@
 // with K=c0-j and with a single constant u=c0, which absorbs both reference choices: the place PP0 and the
 // embedding which pAdicEmbeddingsData calls the slot 0.
 //
-// WHY WE MAY TAKE u=0. The constant u is not determined by the package data: the numbering above refers to
-// L as a subfield of an algebraic closure of Qp, while here L is an abstract number field, so an embedding
-// of L has to be chosen, and changing it by tau^t renumbers the components by t, that is, replaces
-// (alpha,delta) by (sigma^t(alpha),sigma^t(delta)). Since
+// WHY WE MAY TAKE u=0, AND WHEN. The constant u is not determined by the package data: the numbering above
+// refers to L as a subfield of an algebraic closure of Qp, while here L is an abstract number field, so an
+// embedding lambda of L has to be chosen, and changing it by tau^t renumbers the components by t, that is,
+// replaces (alpha,delta) by (sigma^t(alpha),sigma^t(delta)). Since
 //      sum_(i=j)^(j+f_v-1) |PHI|_i  changes by e_nu-2*|PHI|_j = e_nu  modulo 2  when j increases by 1,
-// such a renumbering changes the exponent by t*e_nu modulo 2. This is exactly the effect of rescaling by p^-t
-// the element omega_0 which normalizes the signs: at an inert place E_nu/E_v^+ is unramified, so the
-// ramification index of E_v^+ over Qp is e_nu. Rescaling omega_0 by r multiplies the reference delta_PHI by r,
-// hence it moves the vector of the local signs inside its class modulo X, because the symbols of the rational
-// numbers belong to X. Since admissibility is a condition modulo X, the renumbering changes neither the
-// answer nor the CM-type obtained by flipping a conjugate pair at each place with sign -1. So any fixed
-// choice of u is correct, and we take u=0.
+// a change of u by t changes the exponent by t*e_nu modulo 2.
+// - If e_nu is even the sign does not depend on u, and u=0 is correct. This is always the case when a is odd,
+//   because val_nu(pi)=a*e_nu/2 is an integer at a place fixed by the CM-involution.
+// - If e_nu is odd (so a is even) the sign changes with u. Lemma 6 of the omega_0 note shows that changing
+//   lambda by tau^t at all the non-split places at once does not change the verdict, but this needs ONE lambda
+//   for all of them, the ramified places included; a change at one place alone can change the verdict (for
+//   x^4-121*x^2+14641 over F_121, with X=0 and two inert places with e_nu=1, it does). Here PP0 is chosen at
+//   each place separately, so for e_nu odd the sign is determined only up to (-1)^e_nu at each such place, and
+//   the verdict is certain only when the unit vector of the component of nu lies in X. KNOWN GAP: to close it, PP0
+//   must be the kernel of the map ev_0 of ramified_sign_data, with the same lambda and the anchor phi_nu in the
+//   slot 0.
 //
 // THE FORMULA AT A RAMIFIED PLACE (delta-note Prop. 4.9, for p odd and any e_nu, wild ramification
 // p | e_nu included; Cor. 4.10 is the case e_nu=2). Let nu be fixed by the CM-involution and ramified
@@ -120,7 +133,7 @@
 // inducing nu which lies in the slot 0, and s is a lift of the Frobenius of Qp^ur fixing Pi.
 //
 // HOW EACH PIECE IS COMPUTED. The same bridge as above is used: the formula is applied to
-// alpha_g=p/tau^-1(bar(alpha)) and to the conjugate CM-type.
+// alpha_g=p/tau^-1(bar(alpha)) and to the CM-type PHI itself (THE NUMBERING 1)).
 // 1) The ambient field. We start from the ring of the p-adic roots fixed by pAdicEmbeddingsData, so that
 //    places and slots are the ones of the package, adjoin the unramified extension containing the roots of
 //    the defining polynomial of L, and adjoin one root Pi_M of -p, where M is the least common multiple of
@@ -623,15 +636,12 @@ The slots of the embeddings are the ones of pAdicEmbeddingsData, which fixes an 
     f_nu:=InertiaDegree(nu);
     e_nu:=RamificationIndex(nu);
     q_nu:=p^f_nu;
-    n:=AbsoluteDimension(Algebra(ZFVOrder(isog)));
     ks:=[ IndexOfHomToC(isog,hh) : hh in Homs(PHI) ];
-    // The bridge of the comments at the top of the file applies the formula to the conjugate CM-type. At a
-    // place fixed by the CM-involution the embeddings inducing nu are permuted by the conjugation, and PHI
-    // contains exactly one embedding of each conjugate pair, so the conjugate of PHI cap Sigma_nu is the
-    // complement of PHI cap Sigma_nu in Sigma_nu.
-    kbar:=[ k : k in [1..n] | place[k] eq i and not k in ks ];
-    assert #kbar eq (e_nu*f_nu) div 2;
-    c:=base[i]*&*[ kk | rho[i][k]^(-q_nu) : k in kbar ];
+    // The formula is applied to PHI itself, not to its conjugate (THE NUMBERING 1), at the top of the file): the
+    // product is over PHI cap Sigma_nu, which has one embedding of each of the n_nu/2 conjugate pairs of Sigma_nu.
+    kphi:=[ k : k in ks | place[k] eq i ];
+    assert #kphi eq (e_nu*f_nu) div 2;
+    c:=base[i]*&*[ kk | rho[i][k]^(-q_nu) : k in kphi ];
     assert c in {kk!1,kk!-1}; // the whole product must be a sign: a check on the whole computation
     vprint AdmissibleCMType : "LocalSignAtRamifiedPlace : end";
     return c eq kk!1 select 1 else -1;
@@ -725,8 +735,11 @@ end intrinsic;
     //  x^4-3*x^2+9              : two ramified places over F_3
     //  x^4+9*x^2+81             : two ramified places over F_9
     //  x^4+3*x^3+18*x^2+27*x+81 : one ramified and one inert place over F_9
+    // The last value is only a regression value: X is everything, and the inert place has e_nu=1, where the sign
+    // depends on the numbering of the components (WHY WE MAY TAKE u=0, AND WHEN, at the top of the file). It was
+    // [1,4] before 2026-12-23, when the formula at the ramified place was applied to the conjugate CM-type.
     data:=[ <x^4+3*x^2+9,[2,3]>, <x^4+3*x^3+6*x^2+9*x+9,[2,3]>, <x^4-3*x^2+9,[1,4]>,
-            <x^4+9*x^2+81,[1,4]>, <x^4+3*x^3+18*x^2+27*x+81,[1,4]> ];
+            <x^4+9*x^2+81,[1,4]>, <x^4+3*x^3+18*x^2+27*x+81,[2,3]> ];
     for d in data do
         isog:=IsogenyClass(d[1]);
         ram,inert:=conj_stable_places(isog);
@@ -801,8 +814,16 @@ end intrinsic;
     // second factor satisfies the Shimura-Taniyama condition: 4 of the 8 CM-types, the ones which give the
     // expected number of principal polarizations, while the product of the local signs alone accepts all 8
     // (THE VERDICT 2), at the top of the file).
+    // The last class, of abelian fourfolds over F_3, is a regression test for THE NUMBERING 1): E=E_1 x E_2,
+    // X is spanned by (1,1), E_1 has one place above 3, ramified over E_1^+ with e_nu=2 and f_nu=1, and E_2 has a
+    // pair of split places of degree 1 and slopes 0 and 1 and one place ramified over E_2^+ with e_nu=4 and
+    // f_nu=1. The vector of the sums of the degrees [E_v^+:Qp] over the non-split places is (1,2), that is (1,0)
+    // in F_2^2, which is not in X: applying the formulas to the conjugate CM-type, as the package did before
+    // 2026-12-23, gives the 8 other CM-types. The expected ones are those for which the numbers of principal
+    // polarizations are at least the numbers of Jacobians in the tables, by automorphism group.
     data:=[ <x^4+3*x^2+9,[2,3]>, <x^4+3*x^3+6*x^2+9*x+9,[2,3]>, <x^4+9*x^2+81,[1,4]>,
-            <x^4+3*x^3+18*x^2+27*x+81,[1,2,3,4]>, <x^6-x^5+15*x^3-25*x+125,[1..8]>, <x^6+343,[1,4,5,8]> ];
+            <x^4+3*x^3+18*x^2+27*x+81,[1,2,3,4]>, <x^6-x^5+15*x^3-25*x+125,[1..8]>, <x^6+343,[1,4,5,8]>,
+            <x^8-4*x^7+6*x^6-6*x^5+9*x^4-18*x^3+54*x^2-108*x+81,[1,4,6,7,10,11,13,16]> ];
     for d in data do
         isog:=IsogenyClass(d[1]);
         PHIs:=AllCMTypes(isog);

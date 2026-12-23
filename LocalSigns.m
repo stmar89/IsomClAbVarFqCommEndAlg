@@ -56,20 +56,20 @@
 //   fixes it, and bar(varpi_nu)=phi_nu(bar(t_nu)).
 // - N_p: the number of p-adic digits computed: N_p=3 at p=2 and N_p=2 at odd p (see 6).
 //
-// THE BRIDGE. As in AdmissibleCMType.m, the formulas are applied to alpha_g=p/tau^-1(bar(alpha)) and to the
-// conjugate CM-type. At nu, the conjugate of PHI cap Sigma_nu is Sigma_nu minus PHI.
+// THE BRIDGE. As in AdmissibleCMType.m (THE NUMBERING 1)), the formulas are applied to alpha_g=p/tau^-1(bar(alpha))
+// and to the CM-type PHI0 itself, which satisfies the Shimura-Taniyama condition for pi, not to its conjugate.
 //
 // THE RECIPE, for the one CM-type PHI0 returned by shimura_taniyama_type (step 8 gives the others).
 // 1) The Galois group: G_K, the Frobenius exponents j(g) and the inertia group I_K, by galois_data_K.
 // 2) n0 and D_nu (Def. 4.1, Alternative Step 5(a), and Remark 4.6 with varpi=varpi_K):
 //         n0   = prod_(g in I_K) s_g(varpi_K),
 //         D_nu = prod_(j<f_nu) prod_g s_g(varpi_K),   over the g with s_g=sigma_hat^j on K^ur and
-//                                                      s_g^-1*phi_nu in the conjugate of PHI0.
+//                                                      s_g^-1*phi_nu in PHI0.
 //    Here s_g^-1*phi_nu is the embedding phi_k with psi(k)=psi(k0)^(g^-1). Since f_nu divides f_K, the j<f_nu are
 //    distinct modulo f_K. Asserted:
 //    - v_p(n0)=1;
 //    - D_nu has f_nu*e_K/2 factors: for each j the g form a coset of I_K, which covers each embedding of the slot j
-//      e_K/e_nu times, and the conjugate type has e_nu/2 embeddings in each slot of a ramified place. So
+//      e_K/e_nu times, and PHI0 has e_nu/2 embeddings in each slot of a ramified place. So
 //      v(D_nu)=v(A_nu)=f_nu*e_nu/2 in valuations of nu, and B below is a unit;
 //    - D_nu lies in F_0: s_g(D_nu)=D_nu for the g in I_K with psi(k0)^g=psi(k0), whose fixed field in K is
 //      phi_nu(E_nu)*K^ur=K meet F_0. This checks the cosets and the type before any digit is solved.
@@ -139,7 +139,8 @@
 // - theta, and the roots t_m, s_m, z, y (with y the same at every place, see 5));
 // - the anchor phi_nu among the e_nu embeddings of the slot 0 (Prop. 4.5 holds for any phi_nu in Sigma_nu, and the
 //   slots do not depend on the choice in the slot 0);
-// - lambda (Lemma 6 and Cor. 7 of the omega_0 note, whose proofs hold for every p);
+// - lambda, the same at every place (Lemma 6 and Cor. 7 of the omega_0 note, whose proofs hold for every p; for the
+//   inert places see WHY WE MAY TAKE u=0, AND WHEN in AdmissibleCMType.m);
 // - omega_0 itself, which can change by an r in Zp^*: this multiplies delta_PHI by r, and the obstruction vector
 //   changes by chi(r,1), which lies in X (Prop. 3.6(c)).
 // In particular the signs of this recipe and those of Prop. 4.9 can differ by such a common factor, so only the
@@ -384,8 +385,8 @@ general_ramified_signs:=function(isog,prec)
             assert place[ks[1]] eq i and slot[ks[1]] eq jg[l] mod f_nu;
             Append(~kofg,ks[1]);
         end for;
-        // D_nu: the g with j(g)<f_nu and s_g^-1*phi_nu in the conjugate of PHI0, that is, in Sigma_nu minus PHI0
-        ls:=[ l : l in [1..deg] | jg[l] lt f_nu and not kofg[l] in ks0 ];
+        // D_nu: the g with j(g)<f_nu and s_g^-1*phi_nu in PHI0 (THE BRIDGE)
+        ls:=[ l : l in [1..deg] | jg[l] lt f_nu and kofg[l] in ks0 ];
         assert #ls eq f_nu*eK div 2;
         D:=&*[ svK[l] : l in ls ];
         // D_nu lies in F_0: it is fixed by the inertia of phi_nu(E_nu), the g in I_K fixing phi_nu(pi)
@@ -523,9 +524,16 @@ end function;
     //  x^6-4*x^5+8*x^4-12*x^3+16*x^2-16*x+8 : one ramified and one inert place;
     //  x^6-x^5+2*x^4+4*x^2-4*x+8            : two ramified places and split places, X of dimension 2 in F_2^3;
     //  x^4+64 over F_8                      : a=3, so L is not Q and the field K_R0 is a proper extension of K;
-    //  x^4+16 over F_4                      : e_nu=4. Only a regression value: the tables allow all 4 CM-types.
+    //  x^4+16 over F_4                      : e_nu=4. Only a regression value: the tables allow all 4 CM-types;
+    //  x^8-3*x^7+4*x^6-2*x^5-4*x^3+16*x^2-24*x+16 :
+    //      abelian fourfolds, E=E_1 x E_2 and X spanned by (1,1); E_1 has one ramified place with e_nu=2, f_nu=1,
+    //      E_2 a pair of split places of degree 1 and one ramified place with e_nu=2, f_nu=2. A regression test for
+    //      THE BRIDGE: with the conjugate CM-type, as before 2026-12-23, the recipe gives the 8 other CM-types. The
+    //      expected ones are those for which the numbers of principal polarizations are at least the numbers of
+    //      Jacobians in the tables.
     data:=[ <x^4+4,[2,3]>, <x^6-4*x^5+8*x^4-12*x^3+16*x^2-16*x+8,[2,3,6,7]>, <x^6-x^5+2*x^4+4*x^2-4*x+8,[2,4,5,7]>,
-            <x^4+64,[2,3]>, <x^4+16,[1,4]> ];
+            <x^4+64,[2,3]>, <x^4+16,[1,4]>,
+            <x^8-3*x^7+4*x^6-2*x^5-4*x^3+16*x^2-24*x+16,[1,4,6,7,10,11,13,16]> ];
     for d in data do
         isog:=IsogenyClass(d[1]);
         PHIs:=AllCMTypes(isog);
@@ -541,7 +549,8 @@ end function;
     // a common factor (see CHOICES at the top of the file), so only the verdicts are compared. The classes are the
     // ones of the tests of AdmissibleCMType.m which have a ramified place; the expected lists are the ones there.
     data:=[ <x^4+3*x^3+6*x^2+9*x+9,[2,3]>, <x^4-3*x^2+9,[1,4]>, <x^4+9*x^2+81,[1,4]>,
-            <x^4+3*x^3+18*x^2+27*x+81,[1,2,3,4]>, <x^6+343,[1,4,5,8]> ];
+            <x^4+3*x^3+18*x^2+27*x+81,[1,2,3,4]>, <x^6+343,[1,4,5,8]>,
+            <x^8-4*x^7+6*x^6-6*x^5+9*x^4-18*x^3+54*x^2-108*x+81,[1,4,6,7,10,11,13,16]> ];
     for d in data do
         isog:=IsogenyClass(d[1]);
         PHIs:=AllCMTypes(isog);
