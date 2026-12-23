@@ -97,24 +97,30 @@
 // and, substituting k=c0-i and writing SlotCounts for |PHI| in the numbering of pAdicEmbeddingsData,
 //      exponent(K) = d(K) + sum_(k=K-f_v+1)^(K) ( SlotCounts(u-k) + valbar(k-1) ) - f_v*e_nu
 // with K=c0-j and with a single constant u=c0, which absorbs both reference choices: the place PP0 and the
-// embedding which pAdicEmbeddingsData calls the slot 0.
+// embedding which pAdicEmbeddingsData calls the slot 0 (THE CONSTANT u, below).
 //
-// WHY WE MAY TAKE u=0, AND WHEN. The constant u is not determined by the package data: the numbering above
-// refers to L as a subfield of an algebraic closure of Qp, while here L is an abstract number field, so an
-// embedding lambda of L has to be chosen, and changing it by tau^t renumbers the components by t, that is,
-// replaces (alpha,delta) by (sigma^t(alpha),sigma^t(delta)). Since
+// THE CONSTANT u. The numbering of the delta-note refers to L as a subfield of an algebraic closure of Qp, while
+// here L is an abstract number field: an embedding lambda of L has to be chosen, and then the component i of A at
+// nu is the one of the map ev_i=sigma^i(lambda)(x)phi_nu, where phi_nu is an embedding inducing nu in the slot 0
+// (HOW EACH PIECE IS COMPUTED 2), below). So c0 is the index c such that PP[c] is the kernel of ev_0: the place of
+// A containing the integral elements x with ev_0(x) of positive valuation. Every embedding of the slot 0 gives the
+// same kernels, since the embeddings of a slot agree on the maximal unramified subfield of E_nu. Changing lambda by
+// tau^t renumbers the components by t, that is, replaces (alpha,delta) by (sigma^t(alpha),sigma^t(delta)), and since
 //      sum_(i=j)^(j+f_v-1) |PHI|_i  changes by e_nu-2*|PHI|_j = e_nu  modulo 2  when j increases by 1,
 // a change of u by t changes the exponent by t*e_nu modulo 2.
-// - If e_nu is even the sign does not depend on u, and u=0 is correct. This is always the case when a is odd,
-//   because val_nu(pi)=a*e_nu/2 is an integer at a place fixed by the CM-involution.
-// - If e_nu is odd (so a is even) the sign changes with u. Lemma 6 of the omega_0 note shows that changing
-//   lambda by tau^t at all the non-split places at once does not change the verdict, but this needs ONE lambda
-//   for all of them, the ramified places included; a change at one place alone can change the verdict (for
-//   x^4-121*x^2+14641 over F_121, with X=0 and two inert places with e_nu=1, it does). Here PP0 is chosen at
-//   each place separately, so for e_nu odd the sign is determined only up to (-1)^e_nu at each such place, and
-//   the verdict is certain only when the unit vector of the component of nu lies in X. KNOWN GAP: to close it, PP0
-//   must be the kernel of the map ev_0 of ramified_sign_data, with the same lambda and the anchor phi_nu in the
-//   slot 0.
+// - If e_nu is even the sign does not depend on u, and u=0 is used, with no p-adic computation. This is always
+//   the case when a is odd, because val_nu(pi)=a*e_nu/2 is an integer at a place fixed by the CM-involution.
+// - If e_nu is odd (so a is even, and so is g_nu=GCD(a,f_nu)) the sign changes with u, and u=c0 is computed by
+//   inert_offsets. Lemma 6 of the omega_0 note shows that changing lambda by tau^t at all the non-split places at
+//   once does not change the verdict, but this needs ONE lambda for all of them, the ramified places included.
+//   So c0 is computed with the lambda of the signs at the ramified places, by the same recipe (Prop. 4.9 or the
+//   general recipe of LocalSigns.m, which choose their lambda separately), at every inert place at once, and it
+//   is stored with the data of that recipe. A choice made at each place separately can change the verdict: before
+//   2026-12-23 the package took u=0, so c0 came from the arbitrary order of the places of A, and for
+//   x^8+3*x^7+x^6-12*x^5-36*x^4-48*x^3+16*x^2+192*x+256 over F_4 (X=0, two inert places with e_nu=1) it gave the 8
+//   CM-types which are not admissible (see the tests). With ramified places too, the verdict then depended on
+//   lambda, that is, on which root of the defining polynomial of L Magma returns first, which can change from one
+//   session to another.
 //
 // THE FORMULA AT A RAMIFIED PLACE (delta-note Prop. 4.9, for p odd and any e_nu, wild ramification
 // p | e_nu included; Cor. 4.10 is the case e_nu=2). Let nu be fixed by the CM-involution and ramified
@@ -137,7 +143,8 @@
 // 1) The ambient field. We start from the ring of the p-adic roots fixed by pAdicEmbeddingsData, so that
 //    places and slots are the ones of the package, adjoin the unramified extension containing the roots of
 //    the defining polynomial of L, and adjoin one root Pi_M of -p, where M is the least common multiple of
-//    the e_nu of the ramified places. All the roots the formula needs are then powers of it, Pi_m=Pi_M^(M/m),
+//    the e_nu of the ramified places (none if there is no ramified place: then only the constants u of the
+//    inert places are computed). All the roots the formula needs are then powers of it, Pi_m=Pi_M^(M/m),
 //    so the compatibility Pi_(k*m)^k=Pi_m holds by construction; every e_nu is even, hence so is M, and
 //    sqrt(-p)=Pi_M^(M/2). The root Pi_M is chosen ONCE for the whole isogeny class: another choice changes
 //    it by a root of unity and multiplies the signs by the symbols of one rational scalar, which is exactly
@@ -153,7 +160,8 @@
 //    so no implementation of sigma on A is needed. The embedding lambda of L may be chosen freely:
 //    replacing it by tau^t*lambda replaces (alpha,delta) by (sigma^t(alpha),sigma^t(delta)), and
 //    M:->sigma^t(M) carries admissible pairs to admissible pairs (Lemma 6 of the omega_0 note), so the
-//    verdict does not change. So may the anchor phi_nu among the e_nu embeddings of the slot 0: Prop. 4.9
+//    verdict does not change, provided the same lambda numbers the components at the inert places with e_nu
+//    odd (THE CONSTANT u, above). So may the anchor phi_nu among the e_nu embeddings of the slot 0: Prop. 4.9
 //    holds for every phi_nu in Sigma_nu, the common factor r does not depend on it, and the slots do not
 //    change. For instance, the conjugate of phi_nu lies in the slot 0 too, and replacing phi_nu by it
 //    multiplies every rho_psi by red(bar(varpi_nu)/varpi_nu)=-1; so the product of the rho_psi^(-q_nu)
@@ -171,14 +179,18 @@ import "LocalSigns.m" : general_ramified_signs;
 
 declare verbose AdmissibleCMType,2;
 
-// The data of the signs at the ramified places: <kk,base,rho>, see ramified_sign_data below. It is stored
-// for the whole isogeny class because the square root of -p must be the same at every ramified place.
+// The data of the signs at the ramified places by Prop. 4.9: <kk,base,rho,off>, see ramified_sign_data below,
+// where off holds the constants u of the inert places with e_nu odd, computed with the same lambda (THE CONSTANT
+// u, at the top of the file). It is stored for the whole isogeny class because the square root of -p must be the
+// same at every ramified place, and lambda the same at every non-split place.
 declare attributes IsogenyClassFq : RamifiedSignData;
 
-// The data of the signs at the ramified places by the general recipe of LocalSigns.m: <ram,ks0,signs0>, where
+// The data of the signs at the ramified places by the general recipe of LocalSigns.m: <ram,ks0,signs0,off>, where
 // ram are the indices in pAdicEmbeddingsData of the ramified places, ks0 the indices in HomsToC of the
-// embeddings of the CM-type PHI0 for which the recipe is computed, and signs0[j] the sign of PHI0 at ram[j].
-// It is stored for the whole isogeny class because one omega_0 must serve every ramified place.
+// embeddings of the CM-type PHI0 for which the recipe is computed, signs0[j] the sign of PHI0 at ram[j], and off
+// the constants u of the inert places with e_nu odd, computed with the lambda of the recipe (empty if there is no
+// ramified place). It is stored for the whole isogeny class because one omega_0 must serve every ramified place,
+// and one lambda every non-split place.
 declare attributes IsogenyClassFq : RamifiedSignDataGeneral;
 
 // The involution induced by the complex conjugation on the indices of HomsToC, and the output of
@@ -225,11 +237,12 @@ end function;
 
 local_signs:=function(isog,PHI,gen)
 // Returns the sequence of the local signs of the pair (delta,PHI) at the places of non_split_places. If gen is
-// true, the signs at the ramified places are computed by the general recipe also when p is odd.
+// true, the signs at the ramified places are computed by the general recipe also when p is odd, and so are the
+// constants u of the inert places with e_nu odd, which need the same lambda (THE CONSTANT u, top of the file).
     signs:=[];
     for nu in non_split_places(isog) do
         if is_inert(isog,nu) then
-            Append(~signs,LocalSignAtInertPlace(isog,PHI,nu));
+            Append(~signs,LocalSignAtInertPlace(isog,PHI,nu : UseGeneralRecipe:=gen));
         else
             Append(~signs,LocalSignAtRamifiedPlace(isog,PHI,nu : UseGeneralRecipe:=gen));
         end if;
@@ -369,6 +382,72 @@ alpha_delta_at_place:=function(isog,nu,m)
     return alpha,delta_inv;
 end function;
 
+inert_offsets:=function(isog,Om,lam,Fvals)
+// The constant u=c0 of the formula at every inert place nu with e_nu odd (THE CONSTANT u, at the top of the file).
+// Om is a p-adic field containing the values Fvals of the Frobenius at the p-adic embeddings (as returned by
+// pAdicEmbeddingValues) and the roots lam of the defining polynomial of L, ordered so that lam[i+1]=sigma^i(lam[1]);
+// lam[1] is the embedding lambda. It must be the lambda used for the signs at the ramified places. Returns
+//      ok  : false if the precision does not decide a valuation; off is then meaningless,
+//      off : off[j] is c0 if nus[j] is an inert place with e_nu odd, and -1 otherwise, where nus are the places of
+//            pAdicEmbeddingsData and c0 is the index c such that PP[c]=PPs[c+1] is the kernel of
+//            ev_0=lambda(x)phi_nu, with PPs as in LocalSignAtInertPlace and phi_nu an embedding of the slot 0.
+    p:=CharacteristicFiniteField(isog);
+    a:=Ilog(p,FiniteField(isog));
+    n:=AbsoluteDimension(Algebra(ZFVOrder(isog)));
+    _,_,_,_,_,_,_,_,_,Adata:=DieudonneAlgebraCommEndAlg(isog);
+    _,_,mAW,_:=Explode(Adata); // mAW : A -> L^n, the coordinates in the basis 1,pi_A,...,pi_A^(n-1)
+    nus,place,slot:=pAdicEmbeddingsData(isog);
+    // lambda(c) for c in L, as an element of Om (the constant term apart: Magma evaluates 0^0 to O(1))
+    lam_val:=function(c,l)
+        cs:=Eltseq(c);
+        return (Om!cs[1])+&+[ Om | (Om!cs[k])*l^(k-1) : k in [2..#cs] ];
+    end function;
+    // an element of Om has positive valuation / is a unit, as far as its precision tells
+    is_pos:=func< y | AbsolutePrecision(y) ge 1 and (IsWeaklyZero(y) or Valuation(y) gt 0) >;
+    is_unit:=func< y | not IsWeaklyZero(y) and Valuation(y) eq 0 and AbsolutePrecision(y) ge 1 >;
+
+    off:=[ -1 : j in [1..#nus] ];
+    for j in [1..#nus] do
+        nu:=nus[j];
+        if not is_inert(isog,nu) or IsEven(RamificationIndex(nu)) then
+            continue j;
+        end if;
+        g_nu:=GCD(a,InertiaDegree(nu));
+        PPs:=PlacesOfDieudonneAlgebraSortedBySigmaAbovePlaceOfQF(isog,nu);
+        assert #PPs eq g_nu;
+        k0:=rep{ k : k in [1..#place] | place[k] eq j and slot[k] eq 0 };
+        r:=Om!Fvals[k0]; // phi_nu(F)
+        // the component ii of an element of A, as in ramified_sign_data
+        ev:=function(z,ii)
+            cs:=Eltseq(mAW(z));
+            l:=lam[(ii mod a)+1];
+            return lam_val(cs[1],l)+&+[ Om | lam_val(cs[k],l)*r^(k-1) : k in [2..#cs] ];
+        end function;
+        // kers[ii+1] is the index c such that PP[c] is the kernel of ev_ii: ev_ii has positive valuation on all
+        // of PP[c], and is a unit at some element of each other place
+        kers:=[];
+        for ii in [0..g_nu-1] do
+            cs:=[];
+            for c in [0..g_nu-1] do
+                vals:=[ ev(z,ii) : z in ZBasis(PPs[c+1]) ];
+                if forall{ y : y in vals | is_pos(y) } then
+                    Append(~cs,c);
+                elif not exists{ y : y in vals | is_unit(y) } then
+                    return false,off; // the precision does not decide
+                end if;
+            end for;
+            assert #cs eq 1; // the kernel of ev_ii is exactly one of the places of A above nu
+            Append(~kers,cs[1]);
+        end for;
+        // THE NUMBERING 2): the component i is PP[c0-i]. This checks that the order of the places of A matches the
+        // order of the roots lam, that is, that both are taken for the same Frobenius (visible only if g_nu>2).
+        c0:=kers[1];
+        assert forall{ ii : ii in [0..g_nu-1] | kers[ii+1] eq (c0-ii) mod g_nu };
+        off[j]:=c0;
+    end for;
+    return true,off;
+end function;
+
 ramified_sign_data:=function(isog,prec)
 // Computes, with the p-adic embeddings taken at precision prec, the data of the local signs at every place
 // nu of E above p which is fixed by the CM-involution and ramified over E^+. All such places are treated
@@ -380,7 +459,10 @@ ramified_sign_data:=function(isog,prec)
 //             of the factors of c_v at the place nus[i] which do not involve the CM-type; it is 0 if
 //             nus[i] is not a ramified place,
 //      rho  : rho[i][k] is the residue rho_psi of the embedding psi=HomsToC(E)[k] if psi induces nus[i]
-//             and nus[i] is ramified, and 0 otherwise.
+//             and nus[i] is ramified, and 0 otherwise,
+//      off  : the constants u of the inert places with e_nu odd, computed with the same lambda, as returned by
+//             inert_offsets (THE CONSTANT u, top of the file). They are used, with this lambda, also when there is
+//             no ramified place, and then at p=2 too.
     p:=CharacteristicFiniteField(isog);
     a:=Ilog(p,FiniteField(isog));
     E:=Algebra(ZFVOrder(isog));
@@ -404,30 +486,35 @@ ramified_sign_data:=function(isog,prec)
     K1:=d_unr gt 1 select UnramifiedExtension(K0,d_unr) else K0;
     ram_nus:=[ nu : nu in nus | IsConjugateStable(nu) and not is_inert(isog,nu) ];
     assert forall{ nu : nu in ram_nus | IsEven(RamificationIndex(nu)) };
-    M:=#ram_nus eq 0 select 2 else LCM([ RamificationIndex(nu) : nu in ram_nus ]);
-    // A root Pi_M of y^M+p: in K1 if there is one, and otherwise in the extension of K1 defined by an
-    // irreducible factor. That factor need be neither Eisenstein nor inertial (it is not, for instance,
-    // for y^6+3 over the field of the roots of x^6-9*x^3+27), so ext< | > cannot be used; LocalField
-    // accepts any irreducible polynomial and RamifiedRepresentation turns the result into a p-adic field.
-    PK1<y>:=PolynomialRing(K1);
-    rts:=Roots(y^M+p);
-    if #rts gt 0 then
+    if #ram_nus eq 0 then
+        // no ramified place: only the constants u of the inert places are computed, which need no root of -p
         Om:=K1;
-        PiM:=rts[1][1];
     else
-        LA:=LocalField(K1,Factorisation(y^M+p)[1][1]);
-        Om,mLA:=RamifiedRepresentation(LA);
-        PiM:=mLA(LA.1);
+        M:=LCM([ RamificationIndex(nu) : nu in ram_nus ]);
+        // A root Pi_M of y^M+p: in K1 if there is one, and otherwise in the extension of K1 defined by an
+        // irreducible factor. That factor need be neither Eisenstein nor inertial (it is not, for instance,
+        // for y^6+3 over the field of the roots of x^6-9*x^3+27), so ext< | > cannot be used; LocalField
+        // accepts any irreducible polynomial and RamifiedRepresentation turns the result into a p-adic field.
+        PK1<y>:=PolynomialRing(K1);
+        rts:=Roots(y^M+p);
+        if #rts gt 0 then
+            Om:=K1;
+            PiM:=rts[1][1];
+        else
+            LA:=LocalField(K1,Factorisation(y^M+p)[1][1]);
+            Om,mLA:=RamifiedRepresentation(LA);
+            PiM:=mLA(LA.1);
+        end if;
+        PiM:=Om!PiM;
+        // Pi_M^M=-p, to the available precision. That is Precision(Om), the precision to which the defining
+        // polynomials of Om are known: Magma can give PiM^M a larger absolute precision (its relative precision
+        // plus its valuation), and then PiM^M+p can be nonzero beyond Precision(Om). For instance, for
+        // x^8-2*x^7+10*x^5-25*x^4+50*x^3-250*x+625 over F_5 (M=4), PiM^M+p has valuation Precision(Om)+2 and
+        // absolute precision Precision(Om)+4, at every precision of the p-adic roots.
+        z:=PiM^M+p;
+        assert IsWeaklyZero(z) or Valuation(z) ge Precision(Om);
+        Pi:=PiM^(M div 2); // sqrt(-p)=Pi_2
     end if;
-    PiM:=Om!PiM;
-    // Pi_M^M=-p, to the available precision. That is Precision(Om), the precision to which the defining
-    // polynomials of Om are known: Magma can give PiM^M a larger absolute precision (its relative precision
-    // plus its valuation), and then PiM^M+p can be nonzero beyond Precision(Om). For instance, for
-    // x^8-2*x^7+10*x^5-25*x^4+50*x^3-250*x+625 over F_5 (M=4), PiM^M+p has valuation Precision(Om)+2 and
-    // absolute precision Precision(Om)+4, at every precision of the p-adic roots.
-    z:=PiM^M+p;
-    assert IsWeaklyZero(z) or Valuation(z) ge Precision(Om);
-    Pi:=PiM^(M div 2); // sqrt(-p)=Pi_2
     OOm:=RingOfIntegers(Om);
     kk,red_map:=ResidueClassField(OOm);
     N:=Degree(kk); // the residue field is F_(p^N)
@@ -503,7 +590,7 @@ ramified_sign_data:=function(isog,prec)
         // every residue below must be determined by the available precision, otherwise prec is increased
         if not (is_unit(delta_1) and is_unit(A_nu/Pi^f_nu) and
                 forall{ k : k in [1..n] | place[k] ne i or is_unit(xs[k]) }) then
-            return false,kk,base,rho;
+            return false,kk,base,rho,[ Integers() | ];
         end if;
         base[i]:=(kk!(-1))^((f_nu*e_nu) div 2)*red_map(OOm!delta_1)^((q_nu-1) div 2)*
                  red_map(OOm!(A_nu/Pi^f_nu))^q_nu;
@@ -518,16 +605,53 @@ ramified_sign_data:=function(isog,prec)
             end if;
         end for;
     end for;
-    return true,kk,base,rho;
+    // the constants u of the inert places with e_nu odd, with the same lambda (THE CONSTANT u, top of the file)
+    ok,off:=inert_offsets(isog,Om,lam,Fvals);
+    return ok,kk,base,rho,off;
+end function;
+
+prop49_data:=function(isog)
+// Returns the data <kk,base,rho,off> of ramified_sign_data for the whole isogeny class, computed once and stored in
+// the attribute RamifiedSignData. The precision of the p-adic embeddings is doubled until every residue and every
+// valuation read is determined, as pAdicEmbeddingsData does for the precision of the complex roots.
+    if not assigned isog`RamifiedSignData then
+        prec:=60;
+        repeat
+            error if prec gt 2^10*60, "the precision needed by the signs at the ramified places is too large";
+            ok,kk,base,rho,off:=ramified_sign_data(isog,prec);
+            vprint AdmissibleCMType : "prop49_data : precision",prec,ok select "enough" else "too small";
+            prec:=2*prec;
+        until ok;
+        isog`RamifiedSignData:=<kk,base,rho,off>;
+    end if;
+    return isog`RamifiedSignData;
+end function;
+
+general_data:=function(isog)
+// Returns the data <ram,ks0,signs0,off> of general_ramified_signs (LocalSigns.m) for the whole isogeny class,
+// computed once and stored in the attribute RamifiedSignDataGeneral. The precision of the p-adic roots is doubled
+// until every check which depends on it passes.
+    if not assigned isog`RamifiedSignDataGeneral then
+        prec:=60;
+        repeat
+            error if prec gt 2^10*60, "the precision needed by the signs at the ramified places is too large";
+            ok,ram,ks0,signs0,off:=general_ramified_signs(isog,prec);
+            vprint AdmissibleCMType : "general_data : precision",prec,ok select "enough" else "too small";
+            prec:=2*prec;
+        until ok;
+        isog`RamifiedSignDataGeneral:=<ram,ks0,signs0,off>;
+    end if;
+    return isog`RamifiedSignDataGeneral;
 end function;
 
 /////////////////////////////////////////////////////
 // The sign at an inert place
 /////////////////////////////////////////////////////
 
-intrinsic LocalSignAtInertPlace(isog::IsogenyClassFq, PHI::AlgEtQCMType, nu::AlgEtQIdl) -> RngIntElt
+intrinsic LocalSignAtInertPlace(isog::IsogenyClassFq, PHI::AlgEtQCMType, nu::AlgEtQIdl : UseGeneralRecipe:=false) -> RngIntElt
 {Given a CM-type PHI and a place nu of the commutative endomorphism algebra E above p which is inert over E^+, that is, fixed by the CM-involution and not ramified over E^+, returns the local sign c_v(delta), which is 1 or -1, of the pair (delta,PHI) at the place v of E^+ below nu, where delta is the element used for the duality. If PHI satisfies the Shimura-Taniyama condition, the sign is 1 at every non-split place if and only if the pair is admissible, up to the global obstruction group X; for the other CM-types see IsAdmissibleCMType. Flipping one conjugate pair of embeddings of PHI inducing nu changes the sign.
-The slots of the embeddings are the ones of pAdicEmbeddingsData, which fixes an identification of an algebraic closure of Qp with C.}
+The slots of the embeddings are the ones of pAdicEmbeddingsData, which fixes an identification of an algebraic closure of Qp with C.
+If the ramification index e_nu of nu over Qp is odd, the sign depends on the numbering of the components of the Dieudonne algebra at nu, which is fixed by the embedding of L into an algebraic closure of Qp chosen for the signs at the ramified places: so the sign is meaningful only together with the signs at the ramified places computed with the same recipe, that is, with the same value of the parameter UseGeneralRecipe (see LocalSignAtRamifiedPlace; it is ignored for p=2).}
     require IsConjugateStable(nu) : "nu must be fixed by the CM-involution: at a split place every symbol is trivial";
     require is_inert(isog,nu) : "nu must be inert over E^+: at a ramified place use LocalSignAtRamifiedPlace";
     vprint AdmissibleCMType : "LocalSignAtInertPlace : start";
@@ -565,8 +689,27 @@ The slots of the embeddings are the ones of pAdicEmbeddingsData, which fixes an 
     D:=func< j | dvals[(((j mod g_nu)+g_nu) mod g_nu)+1] >;
     Ab:=func< j | abvals[(((j mod g_nu)+g_nu) mod g_nu)+1] >;
     Ph:=func< j | phic[(((j mod f_nu)+f_nu) mod f_nu)+1] >;
-    // the exponent of the formula, with u=0 as explained in the comments at the top of the file
-    expo:=func< K | D(K) + &+[ Ph(-k)+Ab(k-1) : k in [K-f_v+1..K] ] - f_v*e_nu >;
+    // The constant u (THE CONSTANT u, at the top of the file). If e_nu is even the sign does not depend on it, and
+    // u=0. Otherwise u=c0, the index of the kernel of lambda(x)phi_nu among the PP[c], with the lambda of the signs at
+    // the ramified places: that is, of the general recipe if it is the one in use and there is a ramified place,
+    // and of the data of Prop. 4.9 otherwise (with no ramified place any lambda will do, as long as it is the same
+    // at every inert place, and the data of Prop. 4.9 are the cheaper).
+    u:=0;
+    if IsOdd(e_nu) then
+        i:=Index(pAdicEmbeddingsData(isog),nu);
+        assert i ne 0;
+        off:=[ Integers() | ];
+        if p eq 2 or UseGeneralRecipe then
+            off:=general_data(isog)[4]; // empty if there is no ramified place
+        end if;
+        if #off eq 0 then
+            off:=prop49_data(isog)[4];
+        end if;
+        u:=off[i];
+        assert u in [0..g_nu-1];
+    end if;
+    // the exponent of the formula
+    expo:=func< K | D(K) + &+[ Ph(u-k)+Ab(k-1) : k in [K-f_v+1..K] ] - f_v*e_nu >;
     // The exponent does not depend on K. This follows from the two identities asserted above,
     // d(j+1)-d(j)=a_j+bar(a)_j-e_nu and |PHI|_j+|PHI|_(j+f_v)=e_nu, which give
     // exponent(j+1)-exponent(j)=-2*|PHI|_j: so it is a check of those, not of the numbering.
@@ -597,19 +740,7 @@ The slots of the embeddings are the ones of pAdicEmbeddingsData, which fixes an 
     // of PHI inducing nu which is not in PHI0. For a PHI which does not satisfy the Shimura-Taniyama condition this
     // is the sign of a Shimura-Taniyama CM-type differing from PHI only at split places (THE VERDICT 2), at the top).
     if p eq 2 or UseGeneralRecipe then
-        if not assigned isog`RamifiedSignDataGeneral then
-            // the precision of the p-adic roots is doubled until every check which depends on it passes
-            prec:=60;
-            repeat
-                error if prec gt 2^10*60, "the precision needed by the signs at the ramified places is too large";
-                ok,ram,ks0,signs0:=general_ramified_signs(isog,prec);
-                vprint AdmissibleCMType : "LocalSignAtRamifiedPlace : general recipe, precision",prec,
-                                          ok select "enough" else "too small";
-                prec:=2*prec;
-            until ok;
-            isog`RamifiedSignDataGeneral:=<ram,ks0,signs0>;
-        end if;
-        ram,ks0,signs0:=Explode(isog`RamifiedSignDataGeneral);
+        ram,ks0,signs0:=Explode(general_data(isog));
         j:=Index(ram,i);
         assert j ne 0;
         ks:=[ IndexOfHomToC(isog,hh) : hh in Homs(PHI) ];
@@ -619,19 +750,8 @@ The slots of the embeddings are the ones of pAdicEmbeddingsData, which fixes an 
     end if;
 
     // Prop. 4.9. The part of the signs which does not depend on the CM-type, computed once for the whole isogeny
-    // class. The precision of the p-adic embeddings is doubled until every residue is determined, as
-    // pAdicEmbeddingsData does for the precision of the complex roots.
-    if not assigned isog`RamifiedSignData then
-        prec:=60;
-        repeat
-            error if prec gt 2^10*60, "the precision needed by the signs at the ramified places is too large";
-            ok,kk,base,rho:=ramified_sign_data(isog,prec);
-            vprint AdmissibleCMType : "LocalSignAtRamifiedPlace : precision",prec,ok select "enough" else "too small";
-            prec:=2*prec;
-        until ok;
-        isog`RamifiedSignData:=<kk,base,rho>;
-    end if;
-    kk,base,rho:=Explode(isog`RamifiedSignData);
+    // class (prop49_data).
+    kk,base,rho:=Explode(prop49_data(isog));
 
     f_nu:=InertiaDegree(nu);
     e_nu:=RamificationIndex(nu);
@@ -736,8 +856,8 @@ end intrinsic;
     //  x^4+9*x^2+81             : two ramified places over F_9
     //  x^4+3*x^3+18*x^2+27*x+81 : one ramified and one inert place over F_9
     // The last value is only a regression value: X is everything, and the inert place has e_nu=1, where the sign
-    // depends on the numbering of the components (WHY WE MAY TAKE u=0, AND WHEN, at the top of the file). It was
-    // [1,4] before 2026-12-23, when the formula at the ramified place was applied to the conjugate CM-type.
+    // depends on the numbering of the components (THE CONSTANT u, at the top of the file). It was [1,4] before
+    // 2026-12-23, when the formula at the ramified place was applied to the conjugate CM-type.
     data:=[ <x^4+3*x^2+9,[2,3]>, <x^4+3*x^3+6*x^2+9*x+9,[2,3]>, <x^4-3*x^2+9,[1,4]>,
             <x^4+9*x^2+81,[1,4]>, <x^4+3*x^3+18*x^2+27*x+81,[2,3]> ];
     for d in data do
@@ -821,9 +941,16 @@ end intrinsic;
     // in F_2^2, which is not in X: applying the formulas to the conjugate CM-type, as the package did before
     // 2026-12-23, gives the 8 other CM-types. The expected ones are those for which the numbers of principal
     // polarizations are at least the numbers of Jacobians in the tables, by automorphism group.
+    // The last class, of abelian fourfolds over F_4, is a regression test for THE CONSTANT u: E is a field, X=0, and
+    // above 2 there are a pair of split places of degree 2 and slopes 0 and 1 and two inert places with e_nu=1 and
+    // f_nu=2, where the sign depends on the numbering of the components. With the numbering taken at each place
+    // separately, as the package did before 2026-12-23, it gave the 8 other CM-types. The expected ones are the
+    // only ones for which the numbers of principal polarizations are at least the numbers of Jacobians in the
+    // tables (24 against 14 with 2 automorphisms; the others give none with 2 automorphisms).
     data:=[ <x^4+3*x^2+9,[2,3]>, <x^4+3*x^3+6*x^2+9*x+9,[2,3]>, <x^4+9*x^2+81,[1,4]>,
             <x^4+3*x^3+18*x^2+27*x+81,[1,2,3,4]>, <x^6-x^5+15*x^3-25*x+125,[1..8]>, <x^6+343,[1,4,5,8]>,
-            <x^8-4*x^7+6*x^6-6*x^5+9*x^4-18*x^3+54*x^2-108*x+81,[1,4,6,7,10,11,13,16]> ];
+            <x^8-4*x^7+6*x^6-6*x^5+9*x^4-18*x^3+54*x^2-108*x+81,[1,4,6,7,10,11,13,16]>,
+            <x^8+3*x^7+x^6-12*x^5-36*x^4-48*x^3+16*x^2+192*x+256,[2,3,5,8,9,12,14,15]> ];
     for d in data do
         isog:=IsogenyClass(d[1]);
         PHIs:=AllCMTypes(isog);

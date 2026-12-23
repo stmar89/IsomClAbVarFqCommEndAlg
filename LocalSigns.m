@@ -131,27 +131,29 @@
 //    times (-1)^k_v, where k_v is the number of conjugate pairs of Sigma_nu on which PHI and PHI0 differ, that is,
 //    the number of embeddings of PHI inducing nu which are not in PHI0. For the other CM-types the local signs are
 //    those of a Shimura-Taniyama type that differs only at split places (THE VERDICT 2) in AdmissibleCMType.m), so
-//    the same rule applies. Steps 1-7 are done once per isogeny class, and the result is cached in the attribute
-//    RamifiedSignDataGeneral by LocalSignAtRamifiedPlace.
+//    the same rule applies. Steps 1-7 are done once per isogeny class, and the result, with the constants u of the
+//    inert places with e_nu odd computed with the lambda of 3), is cached in the attribute RamifiedSignDataGeneral
+//    (general_data in AdmissibleCMType.m).
 //
 // CHOICES. The following are free and do not change the admissible CM-types:
 // - varpi_K (Remark 4.6 and Thm 4.2(b): the class of delta_PHI does not change);
 // - theta, and the roots t_m, s_m, z, y (with y the same at every place, see 5));
 // - the anchor phi_nu among the e_nu embeddings of the slot 0 (Prop. 4.5 holds for any phi_nu in Sigma_nu, and the
 //   slots do not depend on the choice in the slot 0);
-// - lambda, the same at every place (Lemma 6 and Cor. 7 of the omega_0 note, whose proofs hold for every p; for the
-//   inert places see WHY WE MAY TAKE u=0, AND WHEN in AdmissibleCMType.m);
+// - lambda, the same at every non-split place (Lemma 6 and Cor. 7 of the omega_0 note, whose proofs hold for every
+//   p): the constants u of the inert places with e_nu odd are computed with the lambda of 3) (THE CONSTANT u in
+//   AdmissibleCMType.m), and stored with the signs;
 // - omega_0 itself, which can change by an r in Zp^*: this multiplies delta_PHI by r, and the obstruction vector
 //   changes by chi(r,1), which lies in X (Prop. 3.6(c)).
 // In particular the signs of this recipe and those of Prop. 4.9 can differ by such a common factor, so only the
 // admissible CM-types can be compared, not the signs.
 //
 // PRECISION.
-// - K: the roots at precision prec, doubled by LocalSignAtRamifiedPlace until every check which depends on it
-//   passes; those checks make general_ramified_signs return ok=false: the rank of the theta system, the gap of
+// - K: the roots at precision prec, doubled by general_data (AdmissibleCMType.m) until every check which depends on
+//   it passes; those checks make general_ramified_signs return ok=false: the rank of the theta system, the gap of
 //   the theta test and the residues of the s_g(zeta) (galois_data_K), the valuations of the s_g(varpi_K), the
-//   test that D_nu lies in F_0, the precision of a digit and the residual of the digits, the convergence of a
-//   Teichmueller lift, and the precision of <u>. The other checks are asserts. At the starting precision 60
+//   valuations read by inert_offsets, the test that D_nu lies in F_0, the precision of a digit and the residual of
+//   the digits, the convergence of a Teichmueller lift, and the precision of <u>. The other checks are asserts. At the starting precision 60
 //   none of them failed on the 91 classes over F_2 of the tests; from precision 20 the doubling was needed.
 // - alpha and delta: m=a+g_nu+2, the precision at which AlphaDualAtConjStablePlaceRhoId computes them from scratch
 //   (at a ramified place the involution fixes the places of A above nu, so this intrinsic is used). So the sign
@@ -170,7 +172,7 @@
 // with those of Prop. 4.9 and the symbol of the 1-unit part is 1.
 
 import "pAdicEmbeddings.m" : galois_data_K, to_Z, as_poly_in_theta, eval_poly_in_theta;
-import "AdmissibleCMType.m" : is_inert, alpha_delta_at_place, shimura_taniyama_type;
+import "AdmissibleCMType.m" : is_inert, alpha_delta_at_place, shimura_taniyama_type, inert_offsets;
 
 declare verbose LocalSigns,2;
 
@@ -252,7 +254,10 @@ general_ramified_signs:=function(isog,prec)
 //  - ok: false if the precision prec is not enough (see PRECISION); the other values are then meaningless;
 //  - ram: the indices in pAdicEmbeddingsData of the ramified places;
 //  - ks0: the indices in HomsToC(E) of the embeddings of PHI0;
-//  - signs0: signs0[j] is the sign c_v(delta) of PHI0 at the place ram[j].
+//  - signs0: signs0[j] is the sign c_v(delta) of PHI0 at the place ram[j];
+//  - off: the constants u of the inert places with e_nu odd, computed with the lambda of 3), as returned by
+//    inert_offsets (THE CONSTANT u in AdmissibleCMType.m); empty if there is no ramified place, when no sign of this
+//    recipe depends on lambda and the constants of the data of Prop. 4.9 are used instead.
     t_start:=Cputime();
     p:=CharacteristicFiniteField(isog);
     a:=Ilog(p,FiniteField(isog));
@@ -265,7 +270,7 @@ general_ramified_signs:=function(isog,prec)
     ks0:=[ IndexOfHomToC(isog,hh) : hh in Homs(PHI0) ];
     ram:=[ i : i in [1..#nus] | IsConjugateStable(nus[i]) and not is_inert(isog,nus[i]) ];
     if #ram eq 0 then
-        return true,ram,ks0,[ Integers() | ];
+        return true,ram,ks0,[ Integers() | ],[ Integers() | ];
     end if;
     Np:=p eq 2 select 3 else 2; // the number of p-adic digits, see 6)
 
@@ -273,7 +278,7 @@ general_ramified_signs:=function(isog,prec)
     ok,GD:=galois_data_K(isog,prec);
     if not ok then
         vprint LocalSigns : "general_ramified_signs : the Galois data need a larger precision";
-        return false,ram,ks0,[ Integers() | ];
+        return false,ram,ks0,[ Integers() | ],[ Integers() | ];
     end if;
     K,r,M,GK,sthK,jg,IK,tol:=Explode(GD);
     deg:=AbsoluteDegree(K);
@@ -288,7 +293,7 @@ general_ramified_signs:=function(isog,prec)
     // the s_g(varpi_K) are uniformizers: this can fail only because of the error of the coordinates of P_(varpi_K)
     if not forall{ y : y in svK | Valuation(y) eq 1 } then
         vprint LocalSigns : "general_ramified_signs : the images of varpi_K need a larger precision";
-        return false,ram,ks0,[ Integers() | ];
+        return false,ram,ks0,[ Integers() | ],[ Integers() | ];
     end if;
     n0:=&*[ svK[l] : l in IK ];
     assert Valuation(n0) eq eK; // v_p(n0)=1
@@ -316,6 +321,12 @@ general_ramified_signs:=function(isog,prec)
         cs:=Eltseq(cc);
         return (K1!cs[1])+&+[ K1 | (K1!cs[k])*l^(k-1) : k in [2..#cs] ];
     end function;
+    // the constants u of the inert places with e_nu odd, with this lambda (THE CONSTANT u in AdmissibleCMType.m)
+    ok,off:=inert_offsets(isog,K1,lam,Fvals);
+    if not ok then
+        vprint LocalSigns : "general_ramified_signs : the constants u at the inert places need a larger precision";
+        return false,ram,ks0,[ Integers() | ],[ Integers() | ];
+    end if;
 
     // E^+ and gamma=(pi-bar(pi))^2 as an element of E^+, as in ObstructionGroup.m
     Ep,mp:=TotallyRealSubAlgebra(E);
@@ -397,7 +408,7 @@ general_ramified_signs:=function(isog,prec)
         PD:=as_poly_in_theta(K,M,D);
         if not forall{ l : l in stab | Valuation(eval_poly_in_theta(PD,sthK[l])-D)-Valuation(D) ge tol } then
             vprint LocalSigns : "general_ramified_signs : the test that D_nu lies in F_0 needs a larger precision";
-            return false,ram,ks0,[ Integers() | ];
+            return false,ram,ks0,[ Integers() | ],[ Integers() | ];
         end if;
         assert Valuation(D) eq Valuation(A_nu); // B is a unit
         B:=A_nu/(K1!D);
@@ -443,7 +454,7 @@ general_ramified_signs:=function(isog,prec)
         end for;
         if status eq "prec" then
             vprint LocalSigns : "general_ramified_signs : the digits need a larger precision";
-            return false,ram,ks0,[ Integers() | ];
+            return false,ram,ks0,[ Integers() | ],[ Integers() | ];
         elif status eq "nosol" then
             R*:=p;
             assert R le R0*p^6; // R/R0 is at most 16 at p=2, see 6)
@@ -473,13 +484,13 @@ general_ramified_signs:=function(isog,prec)
         etab:=&*[ L | 1+Tq[mm]*(L!vnub)^mm : mm in [1..#Tq] ];  // bar(<eta>)
         okt,d1:=one_unit_part(L,OL,red,Q,delta_1);
         if not okt then
-            return false,ram,ks0,[ Integers() | ];
+            return false,ram,ks0,[ Integers() | ],[ Integers() | ];
         end if;
         U:=d1*eta*etab/om;                                       // <u>
         // <u> must be known modulo p^Np
         if AbsolutePrecision(U) lt Np*vp then
             vprint LocalSigns : "general_ramified_signs : <u> needs a larger precision";
-            return false,ram,ks0,[ Integers() | ];
+            return false,ram,ks0,[ Integers() | ],[ Integers() | ];
         end if;
         assert Valuation(U-1) gt 0;
         Mb:=VerticalJoin(Matrix(Integers(),[ to_Z(L!(K1!z)) : z in phiBO ]),
@@ -508,7 +519,7 @@ general_ramified_signs:=function(isog,prec)
     end for;
     vprintf LocalSigns : "general_ramified_signs : K=(%o,%o,%o), R0=%o, R=%o, [K_R:Qp]=%o, prec=%o, time %.2o\n",
             deg,eK,fK,R0,R,AbsoluteDegree(L),prec,Cputime(t_start);
-    return true,ram,ks0,signs0;
+    return true,ram,ks0,signs0,off;
 end function;
 
 /* TESTS
@@ -548,9 +559,14 @@ end function;
     // Odd p: the general recipe gives the same admissible CM-types as Prop. 4.9. The signs themselves can differ by
     // a common factor (see CHOICES at the top of the file), so only the verdicts are compared. The classes are the
     // ones of the tests of AdmissibleCMType.m which have a ramified place; the expected lists are the ones there.
+    // The last class, of abelian fourfolds over F_9, has E a field, X=0, one ramified place with e_nu=2, f_nu=2 and
+    // one inert place with e_nu=1: the inert sign depends on the numbering of the components, which must be the one
+    // of the lambda of the ramified place, and the two recipes choose their lambda separately (THE CONSTANT u in
+    // AdmissibleCMType.m). A regression value.
     data:=[ <x^4+3*x^3+6*x^2+9*x+9,[2,3]>, <x^4-3*x^2+9,[1,4]>, <x^4+9*x^2+81,[1,4]>,
             <x^4+3*x^3+18*x^2+27*x+81,[1,2,3,4]>, <x^6+343,[1,4,5,8]>,
-            <x^8-4*x^7+6*x^6-6*x^5+9*x^4-18*x^3+54*x^2-108*x+81,[1,4,6,7,10,11,13,16]> ];
+            <x^8-4*x^7+6*x^6-6*x^5+9*x^4-18*x^3+54*x^2-108*x+81,[1,4,6,7,10,11,13,16]>,
+            <x^8-x^7+6*x^6+9*x^5-27*x^4+81*x^3+486*x^2-729*x+6561,[2,3,5,8,9,12,14,15]> ];
     for d in data do
         isog:=IsogenyClass(d[1]);
         PHIs:=AllCMTypes(isog);
