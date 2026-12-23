@@ -407,7 +407,13 @@ ramified_sign_data:=function(isog,prec)
         PiM:=mLA(LA.1);
     end if;
     PiM:=Om!PiM;
-    assert IsWeaklyZero(PiM^M+p); // Pi_M^M=-p, to the available precision
+    // Pi_M^M=-p, to the available precision. That is Precision(Om), the precision to which the defining
+    // polynomials of Om are known: Magma can give PiM^M a larger absolute precision (its relative precision
+    // plus its valuation), and then PiM^M+p can be nonzero beyond Precision(Om). For instance, for
+    // x^8-2*x^7+10*x^5-25*x^4+50*x^3-250*x+625 over F_5 (M=4), PiM^M+p has valuation Precision(Om)+2 and
+    // absolute precision Precision(Om)+4, at every precision of the p-adic roots.
+    z:=PiM^M+p;
+    assert IsWeaklyZero(z) or Valuation(z) ge Precision(Om);
     Pi:=PiM^(M div 2); // sqrt(-p)=Pi_2
     OOm:=RingOfIntegers(Om);
     kk,red_map:=ResidueClassField(OOm);
